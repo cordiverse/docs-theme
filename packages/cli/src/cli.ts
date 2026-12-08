@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { buildTwoslash, runCheck, type CheckResult } from './check.ts'
 import { cloneSources, linkSources, sourceStatus } from './link.ts'
 
 const USAGE = `Usage: docs-cli <command> [options]
@@ -11,7 +12,29 @@ Commands for a documentation site (the directory containing site.yaml):
       Clone the configured branch of each source into .sources/.clones/ and link it.
   sources status [--root <site>]
       Show where .sources/<id> points.
+
+Commands for a source repository:
+  check [--root <repo>] [--path <content dir>]
+      Check docs.yaml of the content directory (default: the root).
+  twoslash [--root <repo>] [--path <content dir>] [--all]
+      Compile the twoslash code blocks of the content directory and of the JSDoc examples in
+      <content dir>/.release/api-catalog.json, and write <content dir>/.release/twoslash.json.
+      With --all, every ts block is checked regardless of the twoslash flag, and no file is written.
 `
+
+/** Reports errors; within GitHub Actions, located errors become annotations. */
+function report(result: CheckResult) {
+  for (const error of result.errors) {
+    const match = process.env.GITHUB_ACTIONS && error.match(/^([^:\s]+):(\d+)(?::(\d+))?(?: \([^)]*\))?: ([\s\S]*)$/)
+    if (match) {
+      const [, file, line, column, message] = match
+      console.log(`::error file=${file},line=${line}${column ? `,col=${column}` : ''}::${message.replace(/\n/g, '%0A')}`)
+    } else {
+      console.error(error)
+    }
+  }
+  if (result.summary) console.error(result.summary)
+}
 
 /** Runs the command line interface and resolves to the exit code. */
 export async function main(argv: readonly string[]): Promise<number> {
@@ -20,7 +43,9 @@ export async function main(argv: readonly string[]): Promise<number> {
     allowPositionals: true,
     options: {
       root: { type: 'string' },
+      path: { type: 'string' },
       search: { type: 'string' },
+      all: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -35,6 +60,17 @@ export async function main(argv: readonly string[]): Promise<number> {
         else if (action === 'status') console.log(sourceStatus(root).join('\n'))
         else throw new Error(`unknown command "sources ${action ?? ''}"`)
         return 0
+      }
+      case 'check': {
+        const result = runCheck({ root: options.root, path: options.path })
+        report(result)
+        return result.errors.length ? 1 : 0
+      }
+      case 'twoslash': {
+        const result = await buildTwoslash({ root: options.root, path: options.path, all: options.all })
+        report(result)
+        if (result.out) console.error(`Wrote ${result.out}`)
+        return result.errors.length ? 1 : 0
       }
       default:
         process.stderr.write(USAGE)
