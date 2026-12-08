@@ -1,0 +1,75 @@
+// Navbar flyouts, including the outline menu beside the search button (components/navbar-search.vue).
+.VPNavBarMenuGroup {
+  > .menu {
+    top: 100%;
+    // The gap belongs to the flyout, so moving the pointer across it keeps the menu open.
+    padding-top: 4px;
+    transform-origin: top right;
+    transition: none;
+  }
+
+  > .button[aria-expanded='false'] + .menu {
+    transform: translateY(-6px) scale(0.96);
+    pointer-events: none;
+  }
+
+  &:hover > .button + .menu,
+  > .button[aria-expanded='true'] + .menu {
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  &:hover > .button .text-icon,
+  > .button[aria-expanded='true'] .text-icon {
+    // The icon points right and is rotated by 90deg when pointing down.
+    transform: rotate(270deg);
+  }
+
+  .VPMenu {
+    min-width: 180px;
+    max-height: calc(100dvh - var(--vp-nav-height) - 8px);
+    overflow-x: hidden;
+    border-radius: 8px;
+    padding: 8px 0;
+  }
+
+  .VPMenuLink .link,
+  .outline-link {
+    border-radius: 0;
+    padding: 4px 16px;
+    line-height: 24px;
+    font-size: 13px;
+    font-weight: 400;
+    transition: none;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--vp-c-text-1);
+      background-color: var(--vp-c-default-soft);
+    }
+
+    &.active {
+      color: var(--vp-c-brand-1);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    > .button .text-icon {
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    > .menu {
+      transition:
+        opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+        visibility 0.18s;
+    }
+
+    .VPMenuLink .link,
+    .outline-link {
+      transition:
+        background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        color 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+}

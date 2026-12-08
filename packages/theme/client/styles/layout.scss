@@ -1,0 +1,10 @@
+html {
+  // Below 960px only the 48px local navigation stays after scrolling; above, the navbar is fixed.
+  --cordis-scroll-offset: calc(var(--vp-layout-top-height, 0px) + 48px);
+  scrollbar-gutter: stable;
+  scroll-padding-top: var(--cordis-scroll-offset);
+
+  @media (min-width: 960px) {
+    --cordis-scroll-offset: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
+  }
+}

@@ -1,0 +1,242 @@
+// Sidebar, outline and local navigation, together with components/sidebar.vue.
+// The component styles the .VPSidebar box; this file styles the items rendered by the default theme.
+
+.vp-sidebar-nav {
+  // Indentation unit of nested levels: the branch line is centered on it.
+  --sidebar-branch-size: 14px;
+  --sidebar-link-gap: 8px;
+}
+
+.VPSidebarItem {
+  &.is-link {
+    margin: 4px 0;
+  }
+
+  .items {
+    // A formatting context that still lets the active marker cover the left border.
+    display: flow-root;
+    overflow: visible;
+  }
+
+  // Nested levels are indented by a fixed unit; the branch line is centered on the unit.
+  .vp-sidebar-nav &:not(.level-0) > .items {
+    --sidebar-branch-offset: calc((var(--sidebar-branch-size) - 1px) / 2);
+    --sidebar-child-indent: calc(var(--sidebar-branch-size) + var(--sidebar-link-gap));
+    margin-left: var(--sidebar-branch-offset);
+    padding-left: calc(var(--sidebar-child-indent) - var(--sidebar-branch-offset) - 1px);
+
+    > .VPSidebarItem > .item > .indicator {
+      // The 2px measured indicator shares its center with the 1px branch line.
+      left: calc(var(--sidebar-branch-offset) - var(--sidebar-child-indent) - 0.5px);
+    }
+  }
+
+  // Keep the spacing of level-0 group titles; remove doubled spacing between nested levels.
+  &:not(.level-0) {
+    > .items {
+      // Margins of the first and last children do not collapse; the parent provides them.
+      > .VPSidebarItem:first-child {
+        margin-top: 0;
+      }
+
+      > .VPSidebarItem:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    // Items already have a top margin; remove the extra padding of the default headings.
+    > .item .text {
+      padding-top: 0;
+    }
+  }
+
+  // The first item of each group is its title: bold and aligned to the top.
+  .items:first-child {
+    .VPSidebarItem.is-link:first-child {
+      padding-top: 4px;
+      padding-bottom: 4px;
+      line-height: 24px;
+      font-size: 14px;
+      margin: 0;
+
+      p.text {
+        font-weight: 700;
+        color: var(--vp-c-text-1);
+      }
+
+      &.is-active p.text {
+        color: var(--vp-c-brand-1);
+      }
+    }
+  }
+
+  .item {
+    p.text {
+      padding: 0;
+    }
+  }
+
+  // The indicator is 2 × 18px as in the outline, vertically centered in the item.
+  > .item > .indicator {
+    // Kept for its geometry, which sidebar.vue measures; the shared marker is drawn instead.
+    visibility: hidden;
+    top: 50%;
+    bottom: auto;
+    width: 2px;
+    height: 18px;
+    transform: translateY(-50%);
+  }
+
+  // The default theme highlights ancestors of the current page; only the page itself and hover are highlighted.
+  &.has-active:not(.is-active):not(.level-0) > .item {
+    > .text,
+    > .link:not(:hover) > .text {
+      color: var(--vp-c-text-2);
+    }
+  }
+
+  .sidebar-link-content {
+    display: flex;
+    align-items: center;
+    gap: var(--sidebar-link-gap);
+  }
+
+  .sidebar-link-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sidebar-link-hint {
+    flex: none;
+    margin-left: auto;
+    width: 16px;
+    height: 16px;
+    color: var(--vp-c-text-3);
+    transition: color 0.25s;
+
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  // External links are marked by the hint SVG instead of the default ::after arrow.
+  .link.vp-external-link-icon::after {
+    content: none;
+  }
+
+  .link:hover .sidebar-link-hint,
+  .link:focus-visible .sidebar-link-hint {
+    color: var(--vp-c-brand-1);
+  }
+}
+
+.sidebar-marker-layer {
+  position: absolute;
+  inset: 0;
+  // The fading marker must not extend the scroll area of the nav or its ancestors.
+  overflow: clip;
+  pointer-events: none;
+}
+
+.sidebar-active-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 18px;
+  border-radius: 2px;
+  background-color: var(--vp-c-brand-1);
+  pointer-events: none;
+  transition:
+    transform var(--sidebar-marker-move-duration, 0s) cubic-bezier(0, 1, 0.5, 1),
+    opacity 0.25s,
+    background-color 0.25s;
+
+  &.is-moving {
+    --sidebar-marker-move-duration: 0.25s;
+  }
+
+  &.sidebar-marker-enter-from,
+  &.sidebar-marker-leave-to {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.VPDocAsideOutline .outline-link {
+  line-height: 28px;
+  font-size: 13px;
+}
+
+// Centering of the active item excludes the navbar and the bottom fade.
+.VPDoc .aside-container,
+.VPSidebar > .el-scrollbar__wrap {
+  scroll-padding-bottom: 32px;
+}
+
+@media (min-width: 960px) {
+  .VPDoc .aside-container,
+  .VPSidebar > .el-scrollbar__wrap {
+    scroll-padding-top: var(--vp-nav-height);
+  }
+}
+
+.VPLocalNav.has-sidebar {
+  --vp-c-gutter: var(--vp-c-border);
+}
+
+// On desktop the outline is a menu beside the search button; narrow screens keep the local navigation.
+@media (min-width: 960px) {
+  .VPLocalNav {
+    display: none;
+  }
+}
+
+// Between 60rem and 80rem with a local navigation, the default theme lets VPLocalNav draw the
+// navbar surface and makes .VPNavBar::before transparent. The local navigation is hidden from
+// 960px, so the navbar draws its own surface again.
+@media (60rem <= width < 80rem) {
+  .VPNav .VPNavBar.has-local-nav::before {
+    background-color: var(--vp-nav-bg-color);
+  }
+}
+
+@media (min-width: 960px) {
+  .VPNavBar.has-sidebar .title {
+    position: relative;
+    background-color: var(--vp-sidebar-bg-color);
+
+    // The sidebar starts below the navbar, so the title surface extends to the left edge of the viewport.
+    &::before {
+      position: absolute;
+      inset: 0 100% 0 -100vw;
+      background-color: var(--vp-sidebar-bg-color);
+      content: '';
+    }
+  }
+}
+
+@media (max-width: 960px) {
+  .VPNav .VPNavBar .divider-line {
+    background-color: var(--vp-c-border) !important;
+  }
+}
+
+// On wide screens the navbar ends with a fade instead of a divider line.
+@media (min-width: 960px) {
+  .VPNav .VPNavBar .divider-line {
+    background-color: transparent !important;
+
+    &::before {
+      display: block;
+      width: 100%;
+      height: 32px;
+      background: linear-gradient(var(--vp-c-bg), transparent 70%);
+      content: '';
+    }
+  }
+}

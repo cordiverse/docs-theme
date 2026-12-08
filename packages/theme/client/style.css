@@ -1,0 +1,18 @@
+.vp-doc a.dead-link {
+  color: var(--vp-c-danger-1);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
+
+/* The h1 and the page menu share a row (see src/plugins/page-markdown/menu.ts). */
+.vp-doc .doc-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.vp-doc .doc-title-row h1 {
+  min-width: 0;
+}

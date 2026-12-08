@@ -1,0 +1,31 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "jsx": "preserve",
+    "jsxImportSource": "vue",
+    "types": ["vite/client"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // Untyped modules are mapped to declarations, see shims/README.md.
+    "paths": {
+      "el-scrollbar": ["./shims/el-scrollbar.d.ts"],
+      "vitepress/dist/client/theme-default/components/VPSidebarGroup.vue": ["./shims/vp-sidebar-group.d.ts"],
+      "vitepress/dist/client/theme-default/components/VPFlyout.vue": ["./shims/vp-flyout.d.ts"],
+      "vitepress/dist/client/theme-default/components/VPDocOutlineItem.vue": ["./shims/vp-doc-outline-item.d.ts"]
+    },
+    "tsBuildInfoFile": "../../../node_modules/.tmp/theme-client.tsbuildinfo"
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.vue",
+    "../src/page-data.ts",
+    "../src/plugins/page-graph/types.ts",
+    "../src/plugins/page-graph/url.ts",
+    "../src/plugins/page-graph/tree.ts",
+    "../src/plugins/page-graph/crumbs.ts",
+    "../src/plugins/page-graph/suggest.ts"
+  ]
+}

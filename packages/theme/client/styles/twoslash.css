@@ -1,0 +1,4 @@
+/* The upstream content-visibility: auto clips arrows outside the popup box. */
+.v-popper--theme-twoslash.v-popper__popper--shown {
+  content-visibility: visible;
+}

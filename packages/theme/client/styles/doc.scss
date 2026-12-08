@@ -1,0 +1,157 @@
+.vp-doc {
+  // The heading margin is shared with its scroll margin, so that native and router anchor
+  // navigation both keep the full top margin of the heading.
+  h1, h2, h3, h4, h5, h6 {
+    --cordis-heading-margin-top: 0px;
+    margin-top: var(--cordis-heading-margin-top);
+  }
+
+  // Since alpha.18 the default theme sets `scroll-margin-top` on `.vp-doc [id]`, which already
+  // includes the navbar height and doubles the `scroll-padding-top` of html. :where() raises the
+  // specificity to restore "navbar height + heading margin".
+  :where(h1, h2, h3, h4, h5, h6)[id] {
+    scroll-margin-top: var(--cordis-heading-margin-top);
+  }
+
+  h2 {
+    --cordis-heading-margin-top: 48px;
+    border-top: none;
+    padding-top: 0;
+  }
+
+  h3 {
+    --cordis-heading-margin-top: 32px;
+  }
+
+  h4 {
+    --cordis-heading-margin-top: 24px;
+  }
+
+  h2 .header-anchor {
+    top: 0;
+  }
+
+  ol, ul {
+    line-height: 1.75;
+    padding-left: 1.5rem;
+  }
+
+  li + li {
+    margin-top: 0;
+  }
+
+  th, tr:nth-child(2n) {
+    background-color: var(--vp-c-bg);
+  }
+
+  tr:hover {
+    background-color: var(--vp-c-bg-soft);
+  }
+
+  th, td {
+    border: none;
+    padding: 6px 10px;
+  }
+
+  th:first-child, td:first-child {
+    padding-left: 12px;
+  }
+
+  th:last-child, td:last-child {
+    padding-right: 12px;
+  }
+
+  tr:last-child {
+    border-bottom: 1px solid var(--vp-c-divider);
+  }
+
+  li > ol, li > ul {
+    margin-top: 0;
+  }
+
+  h3 + h3 {
+    --cordis-heading-margin-top: 1rem;
+  }
+
+  div[class*='language-'] + div[class*='language-'] {
+    margin-top: 0;
+  }
+
+  sub, sup {
+    line-height: 0;
+  }
+
+  blockquote > p {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  :not(pre) > code {
+    padding: 2px 4px;
+  }
+
+  h1:not(pre) > code {
+    padding: 4px 8px;
+  }
+
+  h2:not(pre) > code,
+  h3:not(pre) > code {
+    padding: 3px 6px;
+  }
+
+  // Overrides the 2px offset of the default theme, together with the rule for all links below.
+  a {
+    text-underline-offset: 4px;
+  }
+}
+
+a {
+  text-underline-offset: 4px;
+}
+
+// Custom blocks and the related links share the same frame.
+.vp-doc .custom-block,
+.related-links {
+  padding: 16px 20px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+
+.vp-doc .custom-block.info,
+.related-links {
+  background-color: var(--vp-c-bg-soft);
+}
+
+.vp-doc .custom-block {
+  > ul, > ol {
+    margin: 8px 0;
+    padding-left: 1.25em;
+    line-height: inherit;
+  }
+
+  li {
+    margin: 2px 0;
+  }
+
+  > :first-child,
+  > .custom-block-title + * {
+    --cordis-heading-margin-top: 0px;
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+html.dark {
+  --vp-code-lang-color: var(--vp-c-text-3);
+}
+
+html:not(.dark) .dark-only {
+  display: none;
+}
+
+html.dark .light-only {
+  display: none;
+}
