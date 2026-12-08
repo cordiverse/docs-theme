@@ -85,15 +85,21 @@ const CATALOG = JSON.stringify({
   },
 })
 
-/** Captures the lines written to the console by a command. */
+/**
+ * Captures the lines written to the console by a command, in the plain format used outside
+ * GitHub Actions.
+ */
 let output: string[] = []
 const original = { error: console.error, log: console.log }
+const githubActions = process.env.GITHUB_ACTIONS
 beforeEach(() => {
   output = []
   console.error = console.log = (line: string) => void output.push(line)
+  delete process.env.GITHUB_ACTIONS
 })
 afterEach(() => {
   Object.assign(console, original)
+  if (githubActions !== undefined) process.env.GITHUB_ACTIONS = githubActions
 })
 
 describe('blocks', () => {
