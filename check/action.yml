@@ -1,0 +1,17 @@
+name: Cordis Docs Check
+description: Check docs.yaml of the documentation in a source repository.
+
+inputs:
+  path:
+    description: Content directory of the repository, containing docs.yaml; the working directory when empty.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # dist/docs-cli.mjs exists only in the commits of the canary and release tags.
+    - name: Check
+      shell: bash
+      env:
+        CONTENT: ${{ inputs.path }}
+      run: node "${{ github.action_path }}/../dist/docs-cli.mjs" check ${CONTENT:+--path "$CONTENT"}
