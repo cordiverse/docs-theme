@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, describe, test } from 'node:test'
+import type { Source } from '@cordisjs/docs-cli'
+import { expandLinks } from '../../src/plugins/doc-links/index.ts'
+import { MountTable } from '@cordisjs/docs-cli'
+import { loadCatalogs, type CatalogEntry } from '../../src/plugins/api-docs/catalog.ts'
+import { expandApiDocs } from '../../src/plugins/api-docs/expand.ts'
+import { createApiDocs } from '../../src/plugins/api-docs/index.ts'
+import { buildIndex, resolveApiLinks, type LinkContext } from '../../src/plugins/api-docs/links.ts'
+import type { DocsEntry } from '@cordisjs/docs-cli'
+
+function entry(id: string, fields: Partial<DocsEntry> = {}): DocsEntry {
+  const path = id.slice(id.indexOf(':') + 1)
+  return {
+    id, path, module: id.slice(0, id.indexOf(':')), name: path.split(/[#.]/).pop()!,
+    kind: 'method', file: 'src/index.ts', line: 1, stability: 'stable', signature: `${path}(): void`, ...fields,
+  }
+}
+
+const root = mkdtempSync(join(tmpdir(), 'cordis-api-docs-'))
+after(() => rmSync(root, { recursive: true, force: true }))
+
+const source = (id: string): Source => ({ id, repo: `cordiverse/${id}`, branch: 'main', path: 'docs', dir: join(root, 'docs', id), mounts: new Map(), line: 1 })
+const sources = [source('cordis'), source('webui')]
+// Fragments are mounted at <source>/<fragment>/, so that site paths contain the source paths.
+const mounts = new MountTable([['cordis', 'guide'], ['cordis', 'reference'], ['webui', 'guide']].map(([id, fragment]) => ({
+  url: `/${id}/${fragment}/`, dir: `${id}/${fragment}`, source: sources.find(source => source.id === id)!, fragment, entries: [],
+})))
+
+function writeCatalog(id: string, entries: DocsEntry[] | string) {
+  const dir = join(root, 'docs', id, '.release')
+  mkdirSync(dir, { recursive: true })
+  const text = typeof entries === 'string' ? entries : JSON.stringify({
+    schema_version: 1, source_commit: '0', entries: Object.fromEntries(entries.map(e => [e.id, e])),
+  })
+  writeFileSync(join(dir, 'api-catalog.json'), text)
+}
+
+function context(entries: DocsEntry[], pages: Record<string, string>): LinkContext {
+  const map = new Map<string, CatalogEntry>(entries.map(e => [e.id, { entry: e, source: 'cordis' }]))
+  const index = buildIndex(Object.entries(pages).map(([file, source]) => ({ file, source })), map)
+  return { entries: map, index, mounts }
+}
+
+describe('catalogs', () => {
+  test('catalogs are merged; missing catalogs provide nothing; conflicts are reported', () => {
+    writeCatalog('cordis', [entry('cordis:Context#use'), entry('cordis:Context#on')])
+    writeCatalog('webui', [entry('@cordisjs/webui:WebUI'), entry('cordis:Context#on')])
+    const { entries, errors } = loadCatalogs([...sources, source('other')])
+    assert.deepEqual([...entries.keys()].sort(), ['@cordisjs/webui:WebUI', 'cordis:Context#on', 'cordis:Context#use'])
+    assert.equal(entries.get('cordis:Context#on')!.source, 'cordis')
+    assert.deepEqual(errors, ['API entry "cordis:Context#on" is provided by both source "cordis" and source "webui"'])
+  })
+
+  test('invalid catalogs are reported', () => {
+    writeCatalog('cordis', '{"schema_version": 2, "entries": {}}')
+    writeCatalog('webui', '{')
+    const { entries, errors } = loadCatalogs(sources)
+    assert.equal(entries.size, 0)
+    assert.equal(errors.length, 2)
+    assert.match(errors[0], /cordis\/\.release\/api-catalog\.json: unsupported schema_version 2/)
+    assert.match(errors[1], /webui\/\.release\/api-catalog\.json: /)
+  })
+})
+
+describe('link index', () => {
+  test('an entry maps to its first directive by page path, then by position', () => {
+    const ctx = context([entry('cordis:A'), entry('cordis:B')], {
+      'webui/guide/b.md': '::: api cordis:A\n:::\n',
+      'cordis/reference/z.md': '::: api cordis:B\n:::\n\n::: api cordis:A\n:::\n::: api cordis:Unknown\n:::\n',
+      'cordis/reference/y.md': '# Y\n\n```\n::: api cordis:A\n:::\n```\n',
+    })
+    assert.deepEqual(Object.fromEntries(ctx.index), {
+      'cordis:B': { file: 'cordis/reference/z.md', line: 1, anchor: 'cordis-B' },
+      'cordis:A': { file: 'cordis/reference/z.md', line: 4, anchor: 'cordis-A' },
+    })
+  })
+})
+
+describe('api: links', () => {
+  const ctx = context([entry('cordis:Context#use'), entry('cordis:Events#"a b/c"'), entry('cordis:Hidden')], {
+    'cordis/reference/context.md': '::: api cordis:Context#use\n:::\n\n::: api cordis:Events#"a b/c"\n:::\n',
+  })
+
+  test('links resolve to doc: links, or to the anchor on the same page; code is untouched', () => {
+    const input = [
+      '[use](api:cordis:Context#use) [ev](<api:cordis:Events#"a b/c">)',
+      '`[x](api:cordis:Missing)`',
+      '```md\n[x](api:cordis:Missing)\n```',
+      '<a href="api:cordis:Context#use">html</a>',
+      '<api:cordis:Context#use>',
+      '[ref]: api:cordis:Context#use',
+    ].join('\n\n')
+    const expected = [
+      '[use](doc:cordis/reference/context.md#cordis-Context-use) [ev](<doc:cordis/reference/context.md#cordis-Events-a_b_c>)',
+      '`[x](api:cordis:Missing)`',
+      '```md\n[x](api:cordis:Missing)\n```',
+      '<a href="doc:cordis/reference/context.md#cordis-Context-use">html</a>',
+      '[`Context#use()`](<doc:cordis/reference/context.md#cordis-Context-use>)',
+      '[ref]: doc:cordis/reference/context.md#cordis-Context-use',
+    ].join('\n\n')
+    assert.deepEqual(resolveApiLinks(input, 'webui/guide/index.md', ctx), { text: expected, errors: [] })
+    assert.equal(resolveApiLinks('[use](api:cordis:Context#use)', 'cordis/reference/context.md', ctx).text, '[use](#cordis-Context-use)')
+  })
+
+  test('the doc: link stage expands the result to a relative link', () => {
+    const file = 'webui/guide/index.md'
+    const { text } = resolveApiLinks('[use](api:cordis:Context#use)', file, ctx)
+    const linkCtx = { srcDir: join(root, 'docs'), mounts }
+    assert.equal(expandLinks(text, file, linkCtx), '[use](../../cordis/reference/context.md#cordis-Context-use)')
+  })
+
+  test('unknown and undocumented entries are reported with their lines', () => {
+    const { errors } = resolveApiLinks('[a](api:cordis:Missing)\n\n[b](api:cordis:Hidden)', 'cordis/guide/index.md', ctx)
+    assert.deepEqual(errors, [
+      { line: 1, message: 'unknown API entry "cordis:Missing" in "api:cordis:Missing"' },
+      { line: 3, message: 'API entry "cordis:Hidden" in "api:cordis:Hidden" is not documented by any "::: api" directive' },
+    ])
+  })
+})
+
+describe('directive expansion', () => {
+  const use = entry('cordis:Context#use', { doc: { summary: 'Use it; see [on](api:cordis:Context#on).' } })
+  const on = entry('cordis:Context#on', { doc: { see: ['[`Context.off`](api:cordis:Context#off)'] } })
+  const off = entry('cordis:Context#off')
+  const pages = {
+    'cordis/reference/context.md': '# Context\n\n::: api cordis:Context#use\nHand-written.\n:::\n\n::: api cordis:Context#on\n:::\n',
+    'cordis/reference/events.md': '::: api cordis:Context#off\n:::\n',
+  }
+  const ctx = context([use, on, off], pages)
+
+  test('directives are replaced by the rendered entries and their bodies', () => {
+    const file = 'cordis/reference/context.md'
+    assert.equal(expandApiDocs(pages[file], file, ctx), [
+      '# Context',
+      '',
+      '## `Context#use()` {#cordis-Context-use}',
+      '',
+      '```ts\nContext#use(): void\n```',
+      '',
+      'Use it; see [on](#cordis-Context-on).',
+      '',
+      'Hand-written.',
+      '',
+      '## `Context#on()` {#cordis-Context-on}',
+      '',
+      '```ts\nContext#on(): void\n```',
+      '',
+      '**See also**',
+      '',
+      '- [`Context.off`](doc:cordis/reference/events.md#cordis-Context-off)',
+      '',
+    ].join('\n'))
+  })
+
+  test('errors of a page are aggregated with their locations', () => {
+    const file = 'cordis/reference/bad.md'
+    const input = [
+      '[x](api:cordis:Nope)',
+      '::: api cordis:Context#use',
+      ':::',
+      '::: api cordis:Context#use',
+      ':::',
+      '::: api cordis:A cordis:B',
+      ':::',
+      '::: api cordis:Context#on',
+      ':::',
+    ].join('\n')
+    const local = context([use, on], { [file]: input })
+    assert.throws(() => expandApiDocs(input, file, local), (error: Error) => {
+      assert.deepEqual(error.message.split('\n'), [
+        'docs/cordis/reference/bad.md:1: unknown API entry "cordis:Nope" in "api:cordis:Nope"',
+        'docs/cordis/reference/bad.md:4: API entry "cordis:Context#use" is already documented on line 2 of this page',
+        'docs/cordis/reference/bad.md:6: unknown API entry "cordis:A cordis:B" (a directive selects exactly one entry)',
+        'docs/cordis/reference/bad.md:8: in the documentation of "cordis:Context#on": unknown API entry "cordis:Context#off" in "api:cordis:Context#off"',
+      ])
+      return true
+    })
+  })
+})
+
+describe('createApiDocs', () => {
+  test('the transform uses the catalogs and pages passed to `load`', () => {
+    writeCatalog('cordis', [entry('cordis:Context#use')])
+    writeCatalog('webui', [])
+    mkdirSync(join(root, 'docs/cordis/reference'), { recursive: true })
+    writeFileSync(join(root, 'docs/cordis/reference/context.md'), '::: api cordis:Context#use\n:::\n')
+    const api = createApiDocs({ srcDir: join(root, 'docs'), sources, mounts })
+    const run = () => api.transform.transform('[use](api:cordis:Context#use)', { file: 'site/index.md', target: 'html' })
+    assert.throws(run, /before the catalogs are loaded/)
+    assert.deepEqual(api.load(['cordis/reference/context.md', 'site/index.md']), [])
+    assert.equal(run(), '[use](doc:cordis/reference/context.md#cordis-Context-use)')
+  })
+})

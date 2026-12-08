@@ -1,0 +1,70 @@
+/**
+ * Returns the anchor of an API entry: the `id` of its heading and the fragment of links to it.
+ * The anchor is a function of the entry id alone, so it is stable across builds and pages.
+ *
+ * Rule, for an id `<module>:<path>` split at the first `:`:
+ * - module: the leading `@` is removed and each `/` becomes `-`
+ *   (`cordis` → `cordis`, `@cordisjs/http` → `cordisjs-http`);
+ * - path: a `#` separator (instance member) becomes `-` and a `.` separator (static member)
+ *   is kept; within member names, the characters `A-Z a-z 0-9 _ $ -` are kept and every run
+ *   of other characters (including `.` inside quotes and brackets) becomes `_`, except that
+ *   such a run is dropped at the start or end of a name that has other characters
+ *   (`Events#"cli/error"` → `Events-cli_error`, `FsError.[Symbol.hasInstance]` →
+ *   `FsError.Symbol_hasInstance`, `Http#()` → `Http-_`);
+ * - the anchor is `<module>-<path>`, such as `cordis-Context-use` and `cordis-Service.init`.
+ *
+ * Anchors therefore contain only URL-safe characters (`A-Z a-z 0-9 _ $ - .`). Distinct ids
+ * may map to the same anchor in principle; {@link findAnchorConflicts} reports such ids.
+ */
+export function entryAnchor(id: string): string {
+  const colon = id.indexOf(':')
+  const module = id.slice(0, colon).replace(/^@/, '').replaceAll('/', '-')
+  const path = id.slice(colon + 1)
+  return `${module}-${encodePath(path)}`
+}
+
+/** Splits a path at `#` and `.` separators outside quotes and brackets. */
+function splitPath(path: string) {
+  const parts: { sep: string; name: string }[] = []
+  let sep = '', name = '', quote = '', depth = 0
+  for (const ch of path) {
+    if (quote) {
+      if (ch === quote) quote = ''
+    } else if (ch === '"' || ch === '\'') {
+      quote = ch
+    } else if (ch === '[' || ch === '(') {
+      depth++
+    } else if ((ch === ']' || ch === ')') && depth) {
+      depth--
+    } else if ((ch === '#' || ch === '.') && !depth) {
+      parts.push({ sep, name })
+      sep = ch, name = ''
+      continue
+    }
+    name += ch
+  }
+  parts.push({ sep, name })
+  return parts
+}
+
+function encodePath(path: string) {
+  return splitPath(path).map(({ sep, name }) => {
+    let encoded = name.replace(/[^\w$-]+/g, '_')
+    const trimmed = encoded.replace(/^_+|_+$/g, '')
+    // Runs at the edges come from quotes and brackets, which carry no information.
+    if (trimmed && /[^\w$-]/.test(name)) encoded = trimmed
+    return (sep === '#' ? '-' : sep) + encoded
+  }).join('')
+}
+
+/** Returns an error message for each group of entry ids sharing an anchor. */
+export function findAnchorConflicts(ids: Iterable<string>) {
+  const groups = new Map<string, string[]>()
+  for (const id of ids) {
+    const anchor = entryAnchor(id)
+    groups.set(anchor, [...groups.get(anchor) ?? [], id])
+  }
+  return [...groups]
+    .filter(([, list]) => list.length > 1)
+    .map(([anchor, list]) => `API entries ${list.map(id => `"${id}"`).join(', ')} share the anchor "${anchor}"`)
+}

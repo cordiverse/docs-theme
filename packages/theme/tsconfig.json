@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "declaration": true,
+    "tsBuildInfoFile": "../../node_modules/.tmp/theme.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [{ "path": "../cli" }]
+}
