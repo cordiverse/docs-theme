@@ -1,0 +1,29 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Install Corepack
+        run: npm install -g --force corepack@latest
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install
+        run: touch yarn.lock && yarn
+      - name: Build
+        run: yarn build
+      - name: Type check
+        run: yarn typecheck
+      - name: Test
+        run: yarn test
