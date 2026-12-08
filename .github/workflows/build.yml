@@ -20,7 +20,7 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
       - name: Install
-        run: touch yarn.lock && yarn
+        run: touch yarn.lock && yarn --no-immutable
       - name: Build
         run: yarn build
       - name: Type check
@@ -54,7 +54,7 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
       - name: Install
-        run: touch yarn.lock && yarn
+        run: touch yarn.lock && yarn --no-immutable
       - name: Build action
         run: yarn build:action
       - name: Tag

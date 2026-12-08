@@ -24,7 +24,7 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
       - name: Install
-        run: touch yarn.lock && yarn
+        run: touch yarn.lock && yarn --no-immutable
       - name: Build
         run: yarn build
       # Each package is published when its version is not on npm yet. The CLI goes first,
