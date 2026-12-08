@@ -3,37 +3,17 @@ description: Check the documentation of a source repository and generate its Two
 
 inputs:
   path:
-    description: Content directory of the repository, containing docs.yaml.
-    default: docs
+    description: Content directory of the repository, containing docs.yaml, such as docs.
+    required: true
 
 runs:
   using: composite
   steps:
-    - name: Set up docs-cli
-      shell: bash
-      env:
-        ACTION_PATH: ${{ github.action_path }}
-      run: |
-        # The CLI version is the version in the action's checkout, so that a ref of this action
-        # always runs the CLI released with it. Before that version is published, the CLI is
-        # built from the checkout.
-        version=$(node -p "require(process.env.ACTION_PATH + '/packages/cli/package.json').version")
-        if npm view "@cordisjs/docs-cli@$version" version >/dev/null 2>&1; then
-          echo "DOCS_CLI=npx --yes @cordisjs/docs-cli@$version" >> "$GITHUB_ENV"
-        else
-          echo "@cordisjs/docs-cli@$version is not published; building it from $ACTION_PATH"
-          cd "$ACTION_PATH"
-          touch yarn.lock
-          # Node.js 25 and later no longer bundle Corepack.
-          command -v corepack >/dev/null || npm install -g --force corepack@latest
-          corepack enable
-          yarn install
-          yarn tsc -b packages/cli
-          echo "DOCS_CLI=node $ACTION_PATH/packages/cli/lib/bin.js" >> "$GITHUB_ENV"
-        fi
-
     # Validates docs.yaml, compiles the twoslash code blocks of the content directory and of the
     # JSDoc examples in .release/api-catalog.json, and writes .release/twoslash.json.
+    # dist/docs-cli.mjs exists only in the commits of the canary and release tags.
     - name: Check and generate
       shell: bash
-      run: $DOCS_CLI release --path "${{ inputs.path }}"
+      env:
+        CONTENT: ${{ inputs.path }}
+      run: node "${{ github.action_path }}/dist/docs-cli.mjs" release --path "$CONTENT"
