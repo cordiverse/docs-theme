@@ -20,7 +20,7 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
       - name: Install
-        run: touch yarn.lock && yarn --no-immutable
+        run: yarn
       - name: Build
         run: yarn build
       - name: Type check
@@ -28,8 +28,8 @@ jobs:
       - name: Test
         run: yarn test
 
-  # Moves the canary tag to a commit of main that also contains the bundled action, so that
-  # `cordiverse/docs-theme@canary` runs the latest main.
+  # Moves the canary tag to a commit of main that also contains the actions, so that
+  # `cordiverse/docs-theme/<action>@canary` runs the latest main.
   canary:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -54,14 +54,8 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
       - name: Install
-        run: touch yarn.lock && yarn --no-immutable
+        run: yarn
       - name: Build action
         run: yarn build:action
       - name: Tag
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f dist/docs-cli.mjs
-          git commit -m "chore: build action for $GITHUB_SHA"
-          git tag -f canary
-          git push --force origin refs/tags/canary
+        run: packages/action/tag.sh canary

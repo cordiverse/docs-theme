@@ -1,10 +1,13 @@
-// Bundles docs-cli into dist/docs-cli.mjs, which the action runs without installing dependencies.
-// TypeScript is not bundled: the Twoslash checks load the TypeScript of the checked workspace.
+// Bundles docs-cli into dist/docs-cli.mjs of this directory, which the actions run without
+// installing dependencies. TypeScript is not bundled: the Twoslash checks load the TypeScript
+// of the checked workspace.
 import { build } from 'esbuild'
 
+const dir = import.meta.dirname
+
 await build({
-  entryPoints: ['packages/cli/src/bin.ts'],
-  outfile: 'dist/docs-cli.mjs',
+  entryPoints: [`${dir}/../cli/src/bin.ts`],
+  outfile: `${dir}/dist/docs-cli.mjs`,
   bundle: true,
   platform: 'node',
   format: 'esm',

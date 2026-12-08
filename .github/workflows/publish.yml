@@ -24,7 +24,7 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
       - name: Install
-        run: touch yarn.lock && yarn --no-immutable
+        run: yarn
       - name: Build
         run: yarn build
       # Each package is published when its version is not on npm yet. The CLI goes first,
@@ -42,9 +42,9 @@ jobs:
               (cd "$dir" && yarn npm publish --access public)
             fi
           done
-      # Tags v<version> and v<major> of the CLI version on a commit that also contains the bundled
-      # action, so that `cordiverse/docs-theme@v0` runs the released CLI.
-      - name: Tag action
+      # Tags v<version> and v<major> of the CLI version on a commit that also contains the
+      # actions, so that `cordiverse/docs-theme/<action>@v0` runs the released CLI.
+      - name: Tag actions
         run: |
           version=$(node -p "require('./packages/cli/package.json').version")
           if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
@@ -52,10 +52,4 @@ jobs:
             exit 0
           fi
           yarn build:action
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f dist/docs-cli.mjs
-          git commit -m "chore: build action for v$version"
-          git tag "v$version"
-          git tag -f "v${version%%.*}"
-          git push --force origin "refs/tags/v$version" "refs/tags/v${version%%.*}"
+          packages/action/tag.sh "v$version" "v${version%%.*}"
