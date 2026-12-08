@@ -58,4 +58,4 @@ jobs:
       - name: Build action
         run: yarn build:action
       - name: Tag
-        run: packages/action/tag.sh canary
+        run: packages/actions/tag.sh canary

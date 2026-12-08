@@ -89,7 +89,7 @@ The actions `cordiverse/docs-theme/check` and `cordiverse/docs-theme/twoslash` r
     path: docs
 ```
 
-The actions are defined in `packages/action` and run a bundle of `@cordisjs/docs-cli`. Both the action directories and the bundle exist only in the commits of the tags: `@canary` follows the latest commit of `main`, and `@v0` (with `@v<version>`) follows the published releases. The Twoslash checks use the TypeScript installed in the checked repository.
+The actions are defined in `packages/actions` and run a bundle of `@cordisjs/docs-cli`. Both the action directories and the bundle exist only in the commits of the tags: `@canary` follows the latest commit of `main`, and `@v0` (with `@v<version>`) follows the published releases. The Twoslash checks use the TypeScript installed in the checked repository.
 
 ## Development
 

@@ -2,7 +2,7 @@
 # Tags a commit that contains the actions at the repository root: check/, twoslash/ and the
 # bundle dist/docs-cli.mjs that they run. These directories exist only in the tagged commits.
 #
-# Usage: packages/action/tag.sh <tag>...
+# Usage: packages/actions/tag.sh <tag>...
 #   Run from the repository root after `yarn build:action`; force-updates and pushes each tag.
 set -euo pipefail
 

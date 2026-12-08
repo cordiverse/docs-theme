@@ -52,4 +52,4 @@ jobs:
             exit 0
           fi
           yarn build:action
-          packages/action/tag.sh "v$version" "v${version%%.*}"
+          packages/actions/tag.sh "v$version" "v${version%%.*}"

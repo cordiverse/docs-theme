@@ -11,7 +11,7 @@
     "build": "tsc -b packages/cli packages/theme",
     "typecheck": "vue-tsc -b",
     "test": "node --import tsx --test 'packages/*/tests/**/*.test.ts'",
-    "build:action": "node packages/action/build.mjs"
+    "build:action": "node packages/actions/build.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

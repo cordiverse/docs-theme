@@ -610,9 +610,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@root/docs-theme-action@workspace:packages/action":
+"@root/docs-theme-actions@workspace:packages/actions":
   version: 0.0.0-use.local
-  resolution: "@root/docs-theme-action@workspace:packages/action"
+  resolution: "@root/docs-theme-actions@workspace:packages/actions"
   languageName: unknown
   linkType: soft
 
