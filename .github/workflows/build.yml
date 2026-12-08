@@ -27,3 +27,41 @@ jobs:
         run: yarn typecheck
       - name: Test
         run: yarn test
+
+  # Moves the canary tag to a commit of main that also contains the bundled action, so that
+  # `cordiverse/docs-theme@canary` runs the latest main.
+  canary:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    concurrency:
+      group: canary
+      cancel-in-progress: true
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Install Corepack
+        run: npm install -g --force corepack@latest
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install
+        run: touch yarn.lock && yarn
+      - name: Build action
+        run: yarn build:action
+      - name: Tag
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f dist/docs-cli.mjs
+          git commit -m "chore: build action for $GITHUB_SHA"
+          git tag -f canary
+          git push --force origin refs/tags/canary

@@ -9,7 +9,7 @@ jobs:
   publish:
     permissions:
       id-token: write
-      contents: read
+      contents: write
 
     runs-on: ubuntu-latest
     steps:
@@ -42,3 +42,20 @@ jobs:
               (cd "$dir" && yarn npm publish --access public)
             fi
           done
+      # Tags v<version> and v<major> of the CLI version on a commit that also contains the bundled
+      # action, so that `cordiverse/docs-theme@v0` runs the released CLI.
+      - name: Tag action
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            echo "Tag v$version already exists"
+            exit 0
+          fi
+          yarn build:action
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f dist/docs-cli.mjs
+          git commit -m "chore: build action for v$version"
+          git tag "v$version"
+          git tag -f "v${version%%.*}"
+          git push --force origin "refs/tags/v$version" "refs/tags/v${version%%.*}"
