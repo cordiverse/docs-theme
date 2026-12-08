@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/cli" },
+    { "path": "./packages/cli/tests" },
+    { "path": "./packages/theme" },
+    { "path": "./packages/theme/tests" },
+    { "path": "./packages/theme/client" }
+  ]
+}

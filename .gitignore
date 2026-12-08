@@ -10,6 +10,9 @@ npm-debug.log
 yarn-debug.log
 yarn-error.log
 package-lock.json
+yarn.lock
+pnpm-lock.yaml
+*.tsbuildinfo
 
 CLAUDE.md
 
@@ -21,3 +24,11 @@ CLAUDE.md
 *.ntvs*
 *.njsproj
 *.sln
+
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
