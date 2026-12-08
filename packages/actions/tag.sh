@@ -6,7 +6,7 @@
 #   Run from the repository root after `yarn build:action`; force-updates and pushes each tag.
 set -euo pipefail
 
-dir=packages/action
+dir=packages/actions
 cp -R "$dir/check" "$dir/twoslash" .
 mkdir -p dist
 cp "$dir/dist/docs-cli.mjs" dist/
