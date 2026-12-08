@@ -100,25 +100,22 @@ describe('page tree and breadcrumbs', () => {
     ])
   })
 
-  test('breadcrumbs follow the navigation and the sidebar groups', () => {
+  test('breadcrumbs follow the linked items of the navigation and the sidebar groups', () => {
     const crumbs = indexCrumbs(tree)
     assert.deepEqual(crumbs.get('/guide/cordis/core/context'), [
-      { title: 'Guide' },
       { title: 'Cordis', link: '/guide/cordis/' },
       { title: 'Core Concepts', link: '/guide/cordis/core/' },
       { title: 'Context', link: '/guide/cordis/core/context' },
     ])
+    // Groups without a page, such as the navigation item Guide and the sidebar group Basics, are omitted.
     assert.deepEqual(crumbs.get('/guide/cordis/start'), [
-      { title: 'Guide' },
       { title: 'Cordis', link: '/guide/cordis/' },
-      { title: 'Basics' },
       { title: 'Getting Started', link: '/guide/cordis/start' },
     ])
     // The index page of a sidebar and the navigation item linking to it count once.
-    assert.deepEqual(crumbs.get('/guide/cordis'), [{ title: 'Guide' }, { title: 'Cordis', link: '/guide/cordis/' }])
+    assert.deepEqual(crumbs.get('/guide/cordis'), [{ title: 'Cordis', link: '/guide/cordis/' }])
     assert.deepEqual(crumbs.get('/reference/cordis/fiber'), [
       { title: 'Reference', link: '/reference/' },
-      { title: 'Cordis' },
       { title: 'Cordis Packages', link: '/reference/cordis/' },
       { title: 'Fiber', link: '/reference/cordis/fiber' },
     ])

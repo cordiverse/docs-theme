@@ -81,7 +81,7 @@ describe('page export', () => {
       'url: /guide/cordis/start.md',
       '---',
       '',
-      '> Location: Guide > [Cordis](./index.md) > Basics > [Getting Started](./start.md)',
+      '> Location: [Cordis](./index.md) > [Getting Started](./start.md)',
       '',
       '# Getting Started',
       '',
@@ -101,6 +101,6 @@ describe('page export', () => {
 
   test('backlinks are listed after the content', () => {
     const output = exportPage('# Context\n', { file: 'reference/cordis/core/context.md' }, { pipeline, graph, base: '/' })
-    assert(output.endsWith('**Linked from**\n\n- Guide > [Cordis](../../../guide/cordis/index.md) > Basics > [Getting Started](../../../guide/cordis/start.md)\n'), output)
+    assert(output.endsWith('**Linked from**\n\n- [Cordis](../../../guide/cordis/index.md) > [Getting Started](../../../guide/cordis/start.md)\n'), output)
   })
 })
