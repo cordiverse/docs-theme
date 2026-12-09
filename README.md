@@ -32,7 +32,8 @@ sources:
     repo: cordiverse/cordis
     branch: docs-release          # checked out by `docs-cli sources clone` (default: main)
     path: docs                    # content directory, containing docs.yaml
-    mounts:                       # URL paths of the fragments; unmounted fragments are not built
+    mounts:                       # URL paths of the fragments; unmounted fragments are not built,
+                                  # and a fragment that the source has not published is skipped
       guide: /guide/cordis/
       reference: /reference/cordis/
 
