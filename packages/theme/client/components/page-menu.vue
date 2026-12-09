@@ -149,8 +149,9 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px;
+  padding: 6px 12px;
   font-size: inherit;
+  line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -184,6 +185,8 @@ onUnmounted(() => {
 
 .menu {
   overflow: hidden;
+  /* The vertical padding and the item height match the navbar flyouts (styles/navbar.scss). */
+  padding: 8px 0;
   border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
   background: var(--vp-c-bg-elv);
@@ -205,9 +208,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 6px 14px;
+  padding: 4px 16px;
   color: var(--vp-c-text-1);
   font-size: 13px;
+  line-height: 24px;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -288,7 +292,7 @@ onUnmounted(() => {
   }
 
   .main {
-    padding: 4px 8px;
+    padding: 6px 8px;
   }
 }
 </style>

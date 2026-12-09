@@ -109,12 +109,19 @@ a {
   text-underline-offset: 4px;
 }
 
-// Custom blocks and the related links share the same frame.
+// Custom blocks and the related links share the same padding and radius; only the related links have a border.
 .vp-doc .custom-block,
 .related-links {
   padding: 16px 20px;
-  border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
+}
+
+.vp-doc .custom-block {
+  border: none;
+}
+
+.related-links {
+  border: 1px solid var(--vp-c-divider);
 }
 
 .vp-doc .custom-block.info,
