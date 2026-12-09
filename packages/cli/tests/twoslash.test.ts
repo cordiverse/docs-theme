@@ -2,17 +2,19 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, afterEach, beforeEach, describe, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { watchTwoslash } from '../src/check.ts'
 import { main } from '../src/cli.ts'
 import { collectBlocks, extractBlocks } from '../src/twoslash/generate.ts'
 import { digest, normalize } from '../src/twoslash/hash.ts'
 
 const F = '```'
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
-const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
+// The TypeScript package of this repository, which fixture repositories install as their own.
+const typescript = dirname(createRequire(import.meta.url).resolve('typescript/package.json'))
 const tempDirs: string[] = []
 
 after(() => {
@@ -29,7 +31,7 @@ function git(cwd: string, args: string[]) {
 
 /**
  * Creates a committed Git repository with the package `foo`, whose module specifier resolves to
- * its sources through the `paths` of the root `tsconfig.json`, and the given files.
+ * its sources through the `paths` of the root `tsconfig.json`, the given files and an installed TypeScript.
  */
 function createFixtureRepo(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'docs-cli-'))
@@ -42,7 +44,6 @@ function createFixtureRepo(files: Record<string, string>) {
         module: 'nodenext',
         moduleResolution: 'nodenext',
         strict: true,
-        types: ['node'],
         paths: { foo: ['./packages/foo/src/index.ts'] },
       },
     }),
@@ -58,7 +59,8 @@ function createFixtureRepo(files: Record<string, string>) {
   git(dir, ['init', '-b', 'main'])
   git(dir, ['add', '.'])
   git(dir, ['commit', '-m', 'init'])
-  symlinkSync(join(repoRoot, 'node_modules'), join(dir, 'node_modules'), 'junction')
+  mkdirSync(join(dir, 'node_modules'), { recursive: true })
+  symlinkSync(typescript, join(dir, 'node_modules/typescript'), 'junction')
   return dir
 }
 
@@ -223,6 +225,53 @@ describe('twoslash', () => {
     assert(!existsSync(join(root, 'docs/.release')))
     assert(output.some(line => /^docs\/guide\/index\.md:6:7: TS2322: /.test(line)), output.join('\n'))
     assert.equal(output.at(-1), 'Twoslash: 2 block(s) (2 distinct), 1 passed, 1 failed.')
+  })
+})
+
+/** Waits until the Twoslash data of the fixture satisfies a predicate, and returns it. */
+async function waitForData(root: string, predicate: (data: any) => boolean) {
+  const file = join(root, 'docs/.release/twoslash.json')
+  for (let start = Date.now(); Date.now() - start < 20000; await new Promise(resolve => setTimeout(resolve, 50))) {
+    const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+    if (data && predicate(data)) return data
+  }
+  throw new Error(`timed out waiting for ${file}`)
+}
+
+describe('twoslash --watch', () => {
+  test('the results follow changes of the pages and of the types', async () => {
+    const query = `import { greet } from 'foo'\nconst message = greet('world')\n//    ^?`
+    const broken = 'const count: number = "one"'
+    const guide = (...codes: string[]) => codes.map(code => `${F}ts twoslash\n${code}\n${F}`).join('\n\n')
+    const root = createFixtureRepo({ 'docs/guide/index.md': guide(query, broken) })
+    const warnings: string[] = []
+    const watcher = await watchTwoslash({ root, path: 'docs', info: () => {}, warn: message => warnings.push(message) })
+    try {
+      // A failing block does not prevent the results of the others.
+      let data = await waitForData(root, () => true)
+      assert.deepEqual(Object.keys(data.blocks), [digest(query)])
+      assert.deepEqual(Object.keys(data.failures), [digest(broken)])
+      assert.match(data.failures[digest(broken)][0].text, /^TS2322: /)
+      assert(warnings.some(line => /^docs\/guide\/index\.md:\d+:7: TS2322: /.test(line)), warnings.join('\n'))
+
+      const fixed = 'const count: number = 1'
+      writeFileSync(join(root, 'docs/guide/index.md'), guide(query, fixed))
+      data = await waitForData(root, data => !data.failures)
+      assert.deepEqual(Object.keys(data.blocks), [digest(query), digest(fixed)].sort())
+
+      // A change of the types recompiles the blocks whose code is unchanged.
+      writeFileSync(join(root, 'packages/foo/src/index.ts'), SOURCE.replace('name: string): string', 'name: string): number'))
+      data = await waitForData(root, data => data.blocks[digest(query)].nodes.some((node: any) => node.type === 'query' && node.text === 'const message: number'))
+    } finally {
+      await watcher.close()
+    }
+  })
+
+  test('a repository without TypeScript is rejected without writing the results', async () => {
+    const root = createFixtureRepo({ 'docs/guide/index.md': `${F}ts twoslash\nconst a = 1\n${F}\n` })
+    rmSync(join(root, 'node_modules'), { recursive: true })
+    await assert.rejects(watchTwoslash({ root, path: 'docs' }), /typescript/)
+    assert(!existsSync(join(root, 'docs/.release')))
   })
 })
 

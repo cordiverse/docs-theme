@@ -46,6 +46,7 @@ __metadata:
   dependencies:
     "@types/markdown-it": "npm:^14.1.2"
     "@types/prompts": "npm:^2.4.9"
+    chokidar: "npm:^5.0.0"
     markdown-it: "npm:^14.1.0"
     markdown-it-container: "npm:^4.0.0"
     prompts: "npm:^2.4.2"

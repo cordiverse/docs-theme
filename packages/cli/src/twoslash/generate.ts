@@ -28,6 +28,11 @@ export interface TwoslashCatalog {
   source_commit: string
   /** The results, keyed and sorted by the {@link digest} of the block's code. */
   blocks: Record<string, TwoslashBlockResult>
+  /**
+   * The diagnostics of the failing blocks, keyed and sorted by digest. Only `docs-cli twoslash
+   * --watch` writes this field, which is omitted when every block passes.
+   */
+  failures?: Record<string, TwoslashMessage[]>
 }
 
 /** A fenced TypeScript code block selected for Twoslash. */
@@ -64,6 +69,8 @@ export interface TwoslashMessage {
 
 /** A Twoslash failure of the blocks sharing one code. */
 export interface TwoslashFailure {
+  /** The {@link digest} of the code. */
+  digest: string
   blocks: CodeBlock[]
   messages: TwoslashMessage[]
 }
@@ -171,6 +178,15 @@ export function loadTypeScript(root: string): typeof ts {
   return createRequire(join(root, 'package.json'))('typescript')
 }
 
+/** The outcome of compiling one code: a result, or the diagnostics that prevent it. */
+export interface TwoslashCompilation {
+  result?: TwoslashBlockResult
+  errors: TwoslashMessage[]
+}
+
+/** Runs Twoslash on one block, as created by {@link createTwoslashRunner}. */
+export type TwoslashRunner = (code: string, lang: 'ts' | 'tsx') => TwoslashCompilation
+
 export interface TwoslashRunnerOptions {
   /** The repository root, which is the root of the Twoslash file system. */
   root: string
@@ -182,7 +198,7 @@ export interface TwoslashRunnerOptions {
  * Creates a function that runs Twoslash on a block within the repository. The blocks share one
  * TypeScript environment; each block is compiled as the file `index.<lang>` in the repository root.
  */
-export async function createTwoslashRunner({ root, typescript }: TwoslashRunnerOptions) {
+export async function createTwoslashRunner({ root, typescript }: TwoslashRunnerOptions): Promise<TwoslashRunner> {
   const { createTwoslasher, TwoslashError } = await import('twoslash/core')
   const require = createRequire(join(root, 'package.json'))
   const twoslasher: TwoslashInstance = createTwoslasher({
@@ -192,7 +208,7 @@ export async function createTwoslashRunner({ root, typescript }: TwoslashRunnerO
     compilerOptions: getCompilerOptions(typescript, root),
   })
 
-  return function run(code: string, lang: 'ts' | 'tsx'): { result?: TwoslashBlockResult; errors: TwoslashMessage[] } {
+  return function run(code, lang) {
     code = normalize(code)
     try {
       const { code: output, nodes, meta } = twoslasher(code, lang)
@@ -230,7 +246,17 @@ export interface TwoslashOutcome {
 
 /** Runs Twoslash on the blocks, once for each distinct normalized code. */
 export async function runTwoslash(options: TwoslashRunnerOptions, blocks: readonly CodeBlock[]): Promise<TwoslashOutcome> {
-  // Blocks with the same normalized code share one result, computed with the language of the first block.
+  return compileBlocks(await createTwoslashRunner(options), blocks)
+}
+
+/**
+ * Compiles the blocks with a runner, once for each distinct normalized code. Blocks with the same
+ * normalized code share one result, computed with the language of the first block.
+ *
+ * @param cache - compilations by digest, which are reused and to which new compilations are added;
+ *   it must be cleared whenever the runner changes
+ */
+export function compileBlocks(run: TwoslashRunner, blocks: readonly CodeBlock[], cache?: Map<string, TwoslashCompilation>): TwoslashOutcome {
   const groups = new Map<string, CodeBlock[]>()
   for (const block of blocks) {
     const key = digest(block.code)
@@ -238,13 +264,17 @@ export async function runTwoslash(options: TwoslashRunnerOptions, blocks: readon
     if (group) group.push(block)
     else groups.set(key, [block])
   }
-  const run = await createTwoslashRunner(options)
   const results: [string, TwoslashBlockResult][] = []
   const failures: TwoslashFailure[] = []
   for (const [key, group] of groups) {
-    const { result, errors } = run(group[0].code, group[0].lang)
-    if (result) results.push([key, sortKeys(result) as TwoslashBlockResult])
-    else failures.push({ blocks: group, messages: errors })
+    let compiled = cache?.get(key)
+    if (!compiled) {
+      const { result, errors } = run(group[0].code, group[0].lang)
+      compiled = result ? { result: sortKeys(result) as TwoslashBlockResult, errors } : { errors }
+      cache?.set(key, compiled)
+    }
+    if (compiled.result) results.push([key, compiled.result])
+    else failures.push({ digest: key, blocks: group, messages: compiled.errors })
   }
   results.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   return { blocks: Object.fromEntries(results), failures, checked: groups.size }
