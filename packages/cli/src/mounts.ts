@@ -35,13 +35,14 @@ export interface SidebarLayout {
 }
 
 /**
- * Resolves the mounts declared by the sources of `site.yaml`. Errors:
- * - a fragment not declared in the source's `docs.yaml`;
- * - two fragments at the same mount path, or one mount inside another.
+ * Resolves the mounts declared by the sources of `site.yaml`. A fragment that the source does
+ * not declare is skipped with a warning, so that a site can name the fragments of a source that
+ * has not published them yet. Errors: two fragments at the same mount path, or one inside another.
  */
 export function resolveMounts(site: SiteConfigFile, docs: Map<string, DocsConfig>) {
   const mounts: Mount[] = []
   const errors: string[] = []
+  const warnings: string[] = []
   for (const source of site.sources) {
     const config = docs.get(source.id)
     for (const [fragment, { url, line }] of source.mounts) {
@@ -50,7 +51,7 @@ export function resolveMounts(site: SiteConfigFile, docs: Map<string, DocsConfig
       if (!config) continue
       const declared = config.fragments.get(fragment)
       if (!declared) {
-        errors.push(`${where}: fragment "${fragment}" is not declared in ${config.file}`)
+        warnings.push(`${where}: ${source.id} does not declare fragment "${fragment}"; skipping ${url}`)
         continue
       }
       // Each fragment is a directory link, so mounts can neither share a path nor nest.
@@ -63,7 +64,7 @@ export function resolveMounts(site: SiteConfigFile, docs: Map<string, DocsConfig
       mounts.push({ url, dir: url.slice(1, -1), source, fragment, entries: declared.entries })
     }
   }
-  return { mounts, errors }
+  return { mounts, errors, warnings }
 }
 
 /**
@@ -125,7 +126,7 @@ export function resolveSidebars(site: SiteConfigFile, mounts: Mount[], exists: (
     if (sidebar.kind === 'items') return { key: sidebar.key, entries: resolveEntries(sidebar.entries, sidebar.key.slice(1), sidebar.key) }
     const mount = include(sidebar.key, sidebar.ref)
     return { key: sidebar.key, entries: mount ? resolveEntries(mount.entries, mount.dir) : [] }
-  })
+  }).filter(sidebar => sidebar.entries.length > 0)
   return { sidebars, errors }
 }
 

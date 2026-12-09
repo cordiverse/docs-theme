@@ -243,7 +243,6 @@ describe('mounts and sidebars', () => {
     try {
       const expected = [
         /^site\.yaml:7: cordis:reference cannot be mounted at \/guide\/cordis\/: cordis:guide overlaps the mount of \/guide\/$/,
-        /^site\.yaml:8: fragment "missing" is not declared in \.sources\/cordis\/docs\.yaml$/,
         // cordis:reference (line 20) failed to mount and has been reported above.
         /^site\.yaml:17: webui:reference is mounted at \/reference\/webui\/, outside sidebar \/api\/$/,
         /^site\.yaml:21: unknown source "nobody"$/,
@@ -253,6 +252,11 @@ describe('mounts and sidebars', () => {
       ]
       assert.equal(result.errors.length, expected.length, result.errors.join('\n'))
       expected.forEach((pattern, index) => assert.match(result.errors[index], pattern))
+      // A fragment that the source does not declare is skipped, so that a site can name the
+      // fragments of a source that has not published them yet.
+      const skipped = result.warnings.filter(warning => warning.includes('"missing"'))
+      assert.equal(skipped.length, 1, result.warnings.join('\n'))
+      assert.match(skipped[0], /^site\.yaml:8: cordis does not declare fragment "missing"; skipping \/missing\/$/)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

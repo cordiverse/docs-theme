@@ -46,11 +46,14 @@ export function loadLayout(root: string): SiteLayout {
   }
 
   const srcDir = resolve(root, SRC_DIR)
-  const { mounts, errors: mountErrors } = site.config ? resolveMounts(site.config, docs) : { mounts: [], errors: [] }
+  const { mounts, errors: mountErrors, warnings: mountWarnings } = site.config
+    ? resolveMounts(site.config, docs)
+    : { mounts: [], errors: [], warnings: [] }
   const { sidebars, errors: sidebarErrors } = site.config
     ? resolveSidebars(site.config, mounts, file => existsSync(join(srcDir, file)))
     : { sidebars: [], errors: [] }
   errors.push(...mountErrors, ...sidebarErrors, ...syncMounts(root, mounts))
+  const warnings = [...mountWarnings, ...checkIgnored(root, mounts)]
 
   return {
     sources,
@@ -59,7 +62,7 @@ export function loadLayout(root: string): SiteLayout {
     mounts: new MountTable(mounts),
     docs: [...docs.values()],
     errors,
-    warnings: checkIgnored(root, mounts),
+    warnings,
     deps,
   }
 }

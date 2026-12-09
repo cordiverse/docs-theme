@@ -21,11 +21,24 @@ export interface PageGraphOptions {
   layout: SiteLayout
 }
 
-/** Returns an error for each internal navigation link that does not point to a page. */
-function checkNav(nav: unknown[], urls: Set<string>) {
-  return [...walkTree(navNodes(nav))]
-    .filter(node => node.url && !urls.has(node.url))
-    .map(node => `site.yaml: navigation item "${node.title}" links to ${node.link}, which is not a page`)
+/**
+ * Drops the navigation items whose internal link is not a page, and the groups left without
+ * items, so that a site can name the pages of a source that has not published them yet.
+ */
+export function pruneNav(nav: unknown[], urls: Set<string>) {
+  const warnings: string[] = []
+  const prune = (items: unknown[]): unknown[] => items.flatMap((item: any): unknown[] => {
+    const children: unknown[] | undefined = Array.isArray(item?.items) ? prune(item.items) : undefined
+    const link: unknown = item?.link
+    const internal = typeof link === 'string' && link.startsWith('/') && !link.startsWith('//')
+    if (internal && !urls.has(fileToUrl(link.slice(1)))) {
+      warnings.push(`site.yaml: navigation item "${item.text}" links to ${link}, which is not a page; skipping it`)
+      return []
+    }
+    if (children && !children.length) return []
+    return [children ? { ...item, items: children } : item]
+  })
+  return { nav: prune(nav), warnings }
 }
 
 /**
@@ -45,9 +58,13 @@ export function createPageGraph({ root, sources, layout }: PageGraphOptions) {
   let graph: Graph | undefined
   let renderer: Promise<MarkdownIt> | undefined
 
+  /** The navigation with the items of unpublished pages removed. */
+  let nav: unknown[] = layout.nav
+  let navWarnings: string[] = []
+
   function siteData(graph: Graph): SiteDataPayload {
     const titleOf = (file: string) => graph.titles.get(file) ?? file
-    return { sidebar: buildSidebar(layout.sidebars, titleOf), nav: layout.nav as DefaultTheme.NavItem[], tree: graph.tree }
+    return { sidebar: buildSidebar(layout.sidebars, titleOf), nav: nav as DefaultTheme.NavItem[], tree: graph.tree }
   }
 
   /**
@@ -77,8 +94,11 @@ export function createPageGraph({ root, sources, layout }: PageGraphOptions) {
       }
       files.set(fileToUrl(file), file)
     }
-    graph = buildGraph(pages, layout)
-    errors.push(...validateLayout(layout), ...checkNav(layout.nav, graph.urls))
+    const pruned = pruneNav(layout.nav, new Set(files.keys()))
+    nav = pruned.nav
+    graph = buildGraph(pages, { ...layout, nav })
+    errors.push(...validateLayout(layout))
+    navWarnings = pruned.warnings
     urls.clear()
     for (const url of graph.urls) urls.add(url)
     return { graph, files, data: siteData(graph), errors }
@@ -118,6 +138,7 @@ export function createPageGraph({ root, sources, layout }: PageGraphOptions) {
             if (config.command === 'build') throw new Error(errors.join('\n'))
             site.logger.error(errors.join('\n'))
           }
+          for (const warning of navWarnings) site.logger.warn(warning)
           for (const { file, line, href, url } of initial.dead) {
             site.logger.warn(`Dead link "${href}" in ${SRC_DIR}/${file}${line ? ':' + line : ''}: ${url} does not exist`)
           }

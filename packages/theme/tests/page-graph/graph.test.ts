@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { pruneNav } from '../../src/plugins/page-graph/index.ts'
 import { describe, test } from 'node:test'
 import type { LayoutEntry, SidebarLayout } from '@cordisjs/docs-cli'
 import { indexCrumbs } from '../../src/plugins/page-graph/crumbs.ts'
@@ -179,5 +180,22 @@ describe('suggestions', () => {
     const suggestions = suggestPages('/guide/cordis/core', tree, 20)
     assert(suggestions.every(suggestion => suggestion.url && suggestion.url !== '/guide/cordis/core'))
     assert.equal(new Set(suggestions.map(suggestion => suggestion.url)).size, suggestions.length)
+  })
+})
+
+describe('navigation without published pages', () => {
+  test('items of unpublished pages and groups left without items are dropped', () => {
+    const nav = [
+      { text: 'Guide', items: [
+        { text: 'Cordis', link: '/guide/cordis/' },
+        { text: 'Standard Components', link: '/guide/std/' },
+      ] },
+      { text: 'Reference', link: '/reference/cordis/' },
+      { text: 'Blog', items: [{ text: 'Post', link: '/blog/post' }] },
+    ]
+    const urls = new Set([fileToUrl('guide/cordis/index.md')])
+    const { nav: pruned, warnings } = pruneNav(nav, urls)
+    assert.deepEqual(pruned, [{ text: 'Guide', items: [{ text: 'Cordis', link: '/guide/cordis/' }] }])
+    assert.equal(warnings.length, 3, warnings.join('\n'))
   })
 })
