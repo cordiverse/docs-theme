@@ -65,7 +65,7 @@ sidebar:
 
 Every page of a fragment is listed exactly once. Page titles are the frontmatter `sidebarTitle` or the first h1. Pages link to other sources with `doc:<source>/<path>` and to API entries with `api:<entry id>`.
 
-The site reads each source from `.sources/<id>`, and links every mount into `docs/` as a generated symbolic link, which must be listed in `.gitignore`. `docs-cli sources link` points `.sources/<id>` at local checkouts, `docs-cli sources clone` clones the configured branches (in CI), and `docs-cli sources status` shows the links.
+The site reads each source from `.sources/<id>`, and links every mount into `docs/` as a generated symbolic link, which must be listed in `.gitignore`. `docs-cli sources link` points `.sources/<id>` at local checkouts, `docs-cli sources clone` clones the configured branches (in CI), and `docs-cli sources status` shows the links. `docs-cli sources link <source>=<dir>` selects the checkout of one source explicitly, and `docs-cli sources link <owner>/<name>=<dir>` that of every source of a repository.
 
 ## Source Repositories
 

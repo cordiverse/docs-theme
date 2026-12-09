@@ -40,7 +40,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@cordisjs/docs-cli@npm:^0.2.0, @cordisjs/docs-cli@workspace:packages/cli":
+"@cordisjs/docs-cli@npm:^0.2.1, @cordisjs/docs-cli@workspace:packages/cli":
   version: 0.0.0-use.local
   resolution: "@cordisjs/docs-cli@workspace:packages/cli"
   dependencies:
@@ -67,7 +67,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@cordisjs/docs-theme@workspace:packages/theme"
   dependencies:
-    "@cordisjs/docs-cli": "npm:^0.2.0"
+    "@cordisjs/docs-cli": "npm:^0.2.1"
     "@shikijs/twoslash": "npm:4.6.1"
     "@shikijs/vitepress-twoslash": "npm:4.6.1"
     "@types/js-yaml": "npm:^4.0.9"

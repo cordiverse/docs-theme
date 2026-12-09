@@ -9,6 +9,7 @@ import { loadLayout, validateLayout } from '../src/layout.ts'
 import { MountTable, type Mount } from '../src/mounts.ts'
 import { readSources, type Source } from '../src/sources.ts'
 import { checkIgnored, syncMounts } from '../src/sync.ts'
+import { linkSources } from '../src/link.ts'
 
 /** Creates a site root with the given files; content directories live under `content/`. */
 function fixture(files: Record<string, string>) {
@@ -93,6 +94,34 @@ describe('sources', () => {
         return true
       })
     } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('source links', () => {
+  test('a spec names a source or a repository, whose sources are all linked', async () => {
+    const root = fixture({
+      'site.yaml': 'sources:\n'
+        + '  cordis:\n    repo: cordiverse/cordis\n    path: docs\n'
+        + '  std:\n    repo: cordiverse/cordis\n    path: std\n'
+        + '  webui:\n    repo: cordiverse/webui\n    path: docs\n',
+      'cordis/docs/index.md': '',
+      'cordis/std/index.md': '',
+      'webui/docs/index.md': '',
+    })
+    const log = console.log
+    console.log = () => {}
+    try {
+      await linkSources(root, [`cordiverse/Cordis=${join(root, 'cordis')}`])
+      assert.equal(readlinkSync(join(root, '.sources/cordis')), join(root, 'cordis/docs'))
+      assert.equal(readlinkSync(join(root, '.sources/std')), join(root, 'cordis/std'))
+      assert.throws(() => lstatSync(join(root, '.sources/webui')), /ENOENT/)
+      await linkSources(root, [`webui=${join(root, 'webui')}`])
+      assert.equal(readlinkSync(join(root, '.sources/webui')), join(root, 'webui/docs'))
+      await assert.rejects(linkSources(root, [`cordiverse/unknown=${root}`]), /Expected <source>=/)
+    } finally {
+      console.log = log
       rmSync(root, { recursive: true, force: true })
     }
   })

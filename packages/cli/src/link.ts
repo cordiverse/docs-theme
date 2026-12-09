@@ -71,15 +71,25 @@ function link(root: string, source: Source, dir: string) {
   console.log(`${relative(root, source.dir)} -> ${dir}`)
 }
 
+/**
+ * Parses specs of the form `<target>=<repository directory>`, where the target is either
+ * - a source id, which selects that source, or
+ * - a repository `<owner>/<name>`, which selects every source of the repository.
+ */
 function parseSpecs(specs: string[], sources: Source[]) {
   const result = new Map<Source, string>()
   for (const spec of specs) {
     const index = spec.indexOf('=')
-    const source = sources.find(source => source.id === spec.slice(0, index))
-    if (index < 0 || !source) throw new Error(`Expected <source>=<repository directory>, got "${spec}"`)
-    const dir = resolve(spec.slice(index + 1), source.path)
-    if (!existsSync(dir)) throw new Error(`${dir} does not exist`)
-    result.set(source, dir)
+    const target = spec.slice(0, index)
+    const selected = target.includes('/')
+      ? sources.filter(source => source.repo.toLowerCase() === target.toLowerCase())
+      : sources.filter(source => source.id === target)
+    if (index < 0 || !selected.length) throw new Error(`Expected <source>=<repository directory> or <owner>/<name>=<repository directory>, got "${spec}"`)
+    for (const source of selected) {
+      const dir = resolve(spec.slice(index + 1), source.path)
+      if (!existsSync(dir)) throw new Error(`${dir} does not exist`)
+      result.set(source, dir)
+    }
   }
   return result
 }
@@ -91,7 +101,8 @@ export interface LinkOptions {
 
 /**
  * Points `.sources/<id>` of the site at the content directories of local checkouts:
- * - `specs` of the form `<source>=<repository directory>` select the checkouts explicitly;
+ * - `specs` of the form `<source>=<repository directory>` or `<owner>/<name>=<repository directory>`
+ *   select the checkouts explicitly, the latter for every source of the repository;
  * - otherwise, checkouts (including linked worktrees) whose `origin` is the source repository
  *   are searched; several candidates are offered for selection in a terminal.
  */

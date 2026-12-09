@@ -1,7 +1,7 @@
 {
   "name": "@cordisjs/docs-theme",
   "description": "VitePress integration and theme of Cordis documentation sites",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -40,7 +40,7 @@
     "theme"
   ],
   "dependencies": {
-    "@cordisjs/docs-cli": "^0.2.0",
+    "@cordisjs/docs-cli": "^0.2.1",
     "@shikijs/twoslash": "4.6.1",
     "@shikijs/vitepress-twoslash": "4.6.1",
     "@vueuse/core": "^15.1.0",

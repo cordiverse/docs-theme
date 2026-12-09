@@ -7,7 +7,8 @@ const USAGE = `Usage: docs-cli <command> [options]
 
 Commands for a documentation site (the directory containing site.yaml):
   sources link [<source>=<repository directory> ...] [--root <site>] [--search <dir>]
-      Point .sources/<id> at the content directories of local checkouts.
+      Point .sources/<id> at the content directories of local checkouts. A spec may name a
+      repository instead of a source, as <owner>/<name>=<dir>, to link every source of it.
   sources clone [--root <site>]
       Clone the configured branch of each source into .sources/.clones/ and link it.
   sources status [--root <site>]
