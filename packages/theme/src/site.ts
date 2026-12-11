@@ -5,6 +5,7 @@ import { loadLayout, SRC_DIR, type SiteLayout } from '@cordisjs/docs-cli'
 import { defineConfig, type Plugin, type SiteConfig } from 'vitepress'
 import { createApiDocs } from './plugins/api-docs/index.ts'
 import { docLinks } from './plugins/doc-links/index.ts'
+import { openInVSCode } from './plugins/open-in-vscode/index.ts'
 import { createPageGraph } from './plugins/page-graph/index.ts'
 import { pageMarkdown } from './plugins/page-markdown/index.ts'
 import { pageMenu } from './plugins/page-markdown/menu.ts'
@@ -91,6 +92,7 @@ export function defineSite(root: string) {
       plugins: [
         themeOverride(),
         layoutConfig(root, layout),
+        openInVSCode(srcDir),
         // Loads the API catalogs and the directive index, which the page graph's parsing uses.
         apiDocs.plugin(),
         pageGraph.plugin(),

@@ -26,6 +26,7 @@
     "../src/plugins/page-graph/url.ts",
     "../src/plugins/page-graph/tree.ts",
     "../src/plugins/page-graph/crumbs.ts",
-    "../src/plugins/page-graph/suggest.ts"
+    "../src/plugins/page-graph/suggest.ts",
+    "../src/plugins/open-in-vscode/endpoint.ts",
   ]
 }
