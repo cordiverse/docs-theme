@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadLayout, SRC_DIR, type SiteLayout } from '@cordisjs/docs-cli'
+import container from 'markdown-it-container'
 import { defineConfig, type Plugin, type SiteConfig } from 'vitepress'
 import { createApiDocs } from './plugins/api-docs/index.ts'
 import { docLinks } from './plugins/doc-links/index.ts'
@@ -80,6 +81,8 @@ export function defineSite(root: string) {
       // Twoslash: the transformer renders the result that `twoslash.markdown` selects.
       codeTransformers: [twoslash.transformer],
       config(md) {
+        // `::: footnote` is a container without a title or icon, unlike the built-in custom blocks.
+        md.use(container, 'footnote')
         pipeline.markdown(md)
         // After the pipeline, so that fences are hashed with their transformed content.
         twoslash.markdown(md)

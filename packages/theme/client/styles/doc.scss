@@ -79,6 +79,19 @@
 
   sub, sup {
     line-height: 0;
+
+    a {
+      text-decoration: none;
+    }
+  }
+
+  .footnote {
+    font-size: 14px;
+    line-height: 1.75;
+
+    p, ol, ul {
+      line-height: inherit;
+    }
   }
 
   blockquote > p {
