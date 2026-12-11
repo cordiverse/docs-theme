@@ -1,7 +1,7 @@
 {
   "name": "@cordisjs/docs-theme",
   "description": "VitePress integration and theme of Cordis documentation sites",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -47,6 +47,7 @@
     "el-scrollbar": "^2.0.0",
     "js-yaml": "^4.1.1",
     "markdown-it": "^14.1.0",
+    "markdown-it-container": "^4.0.0",
     "sass": "^1.108.2",
     "yaml": "^2.8.0"
   },
