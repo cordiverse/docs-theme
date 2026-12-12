@@ -317,6 +317,34 @@ describe('members', () => {
   })
 })
 
+describe('mixins', () => {
+  const entries = [
+    entry('m:Context', { kind: 'class', signature: 'class Context', doc: { instance: 'ctx' } }),
+    entry('m:Context#sleep', { signature: 'sleep(ms: number): void', augmented: true, origin: 'm:Timer#sleep', doc: { summary: 'Sleep.' } }),
+    entry('m:Context#"std:timer"', { kind: 'property', signature: '"std:timer": Timer', augmented: true, doc: { rename: 'std.timer' } }),
+    entry('m:Timer', { kind: 'class', signature: 'class Timer' }),
+    entry('m:Timer#sleep', { signature: 'sleep(ms: number): void', doc: { summary: 'Sleep.' } }),
+    entry('m:Timer#wait', { signature: 'wait(): void' }),
+  ]
+
+  test('an entry with a placed mixin links to it instead of repeating its documentation', () => {
+    const page = '::: api m:Timer\n:::\n\n::: api m:Context#sleep\n:::\n\n::: api m:Context#"std:timer"\n:::\n'
+    const ctx = context(entries, { 'timer.md': page })
+    const { text, errors } = expandApiDocs(page, 'timer.md', ctx)
+    assert.deepEqual(errors, [])
+    assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n- see: \[`ctx\.sleep\(\)`\]\(<#m-context-sleep>\)\n/)
+    assert.match(text, /### ctx\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-context-sleep\}\n\n- \*\*ms:\*\* `number`\n\nSleep\./)
+    // `@rename` changes the name, but not the anchor.
+    assert.match(text, /### ctx\.std\.timer \{#m-context-std_timer\}/)
+  })
+
+  test('an entry whose mixins are not placed is documented', () => {
+    const page = '::: api m:Timer\n:::\n'
+    const { text } = expandApiDocs(page, 'timer.md', context(entries, { 'timer.md': page }))
+    assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n- \*\*ms:\*\* `number`\n\nSleep\./)
+  })
+})
+
 describe('createApiDocs', () => {
   test('the transform uses the catalogs and pages passed to `load`', () => {
     writeCatalog('cordis', [entry('cordis:Context#use')])

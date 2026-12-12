@@ -100,7 +100,28 @@ export function renderContext(ctx: LinkContext): RenderContext {
   return {
     linkable: id => isPlaced(id, ctx),
     instance: id => ctx.entries.get(id)?.entry.doc?.instance,
+    mixin: id => mixinsOf(ctx.entries).get(id)?.find(mixin => ctx.index.has(mixin)),
   }
+}
+
+const mixinCache = new WeakMap<Map<string, CatalogEntry>, Map<string, string[]>>()
+
+/**
+ * Maps entry ids to the ids of their mixins: the members declared in module augmentations
+ * (`augmented`) that are expanded from them (`origin`), such as `cordis:Context#timeout` for
+ * `@cordisjs/timer:TimerService#timeout`.
+ */
+function mixinsOf(entries: Map<string, CatalogEntry>) {
+  let mixins = mixinCache.get(entries)
+  if (!mixins) {
+    mixins = new Map()
+    for (const { entry } of entries.values()) {
+      if (!entry.augmented || !entry.origin) continue
+      mixins.set(entry.origin, [...mixins.get(entry.origin) ?? [], entry.id])
+    }
+    mixinCache.set(entries, mixins)
+  }
+  return mixins
 }
 
 function lookup(href: string, ctx: LinkContext) {

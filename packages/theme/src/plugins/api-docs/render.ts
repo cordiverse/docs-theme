@@ -22,6 +22,7 @@ export const LABELS = {
   example: 'Example',
   examples: 'Examples',
   see: 'See also',
+  mixin: 'see',
 }
 
 /** Badges appended to the heading, by stability and deprecation. */
@@ -64,6 +65,12 @@ export interface RenderContext {
   linkable?: (id: string) => boolean
   /** The name of the instances of the class or interface with the id, declared by `@instance`, if any. */
   instance?: (id: string) => string | undefined
+  /**
+   * The id of a placed mixin of the entry with the id, if any: a member declared in a module
+   * augmentation that is expanded from the entry, such as `cordis:Context#timeout` for
+   * `@cordisjs/timer:TimerService#timeout` (see {@link renderEntry}).
+   */
+  mixin?: (id: string) => string | undefined
 }
 
 /**
@@ -96,24 +103,28 @@ function member(name: string) {
  *   itself, such as `http`;
  * - static members follow the owner path, such as `Service.init` and `FsError[Symbol.hasInstance]`;
  * - constructors and construct signatures are `new <owner path>`, such as `new Cli`.
+ *
+ * @param rename - the name that replaces the last segment of the path (`@rename`), such as
+ *   `std.timer` for `Context#"std:timer"`, shown as `ctx.std.timer`
  */
-function pathName(id: string, ctx: RenderContext, constructor = false) {
+function pathName(id: string, ctx: RenderContext, constructor = false, rename?: string) {
   const path = id.slice(id.indexOf(':') + 1)
   const parts = splitPath(path)
   const last = parts[parts.length - 1]
   const owner = path.slice(0, path.length - last.sep.length - last.name.length)
   if (constructor || (last.sep === '#' && last.name === 'new()')) return `new ${owner}`
+  const name = rename ? '.' + rename : member(last.name)
   if (last.sep === '#') {
     const base = instanceName(id.slice(0, id.length - last.sep.length - last.name.length), ctx)
-    return last.name === '()' ? base : base + member(last.name)
+    return last.name === '()' ? base : base + name
   }
-  if (last.sep === '.') return owner + member(last.name)
-  return last.name
+  if (last.sep === '.') return owner + name
+  return rename ?? last.name
 }
 
 /** The name of an entry without parameters (see {@link pathName}), and whether the entry is called (see {@link isCalled}). */
 function entryName(entry: DocsEntry, ctx: RenderContext) {
-  const name = pathName(entry.id, ctx, entry.kind === 'constructor')
+  const name = pathName(entry.id, ctx, entry.kind === 'constructor', entry.doc?.rename)
   return { name, called: name.startsWith('new ') || isCalled(entry) }
 }
 
@@ -135,6 +146,11 @@ export function displayName(entry: DocsEntry, ctx: RenderContext = {}) {
 /** The name of a call with its parameters, such as `ctx.effect(execute, label?)`. */
 function callName(entry: DocsEntry, shape: CallShape, ctx: RenderContext) {
   return `${entryName(entry, ctx).name}(${paramList(shape.params)})`
+}
+
+/** An `api:` link to an entry labeled with its name (see {@link displayName}). */
+function autolink(id: string) {
+  return /^[^\s<>]+$/.test(id) ? `<api:${id}>` : `[${inlineCode(id)}](<api:${id}>)`
 }
 
 /** Formats text as an inline code span. */
@@ -461,8 +477,13 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the declarations of the types expanded by the documentation (`@expand`) follow the types
  *   of the signatures as code blocks;
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
+ *
+ * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
+ * shows, renders only its heading and `see:` with a link to the mixin.
  */
 export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
+  const mixin = ctx.mixin?.(entry.id)
+  if (mixin) return [renderHeading(entry, level, ctx), listItem(`${LABELS.mixin}: ${autolink(mixin)}`)].join('\n\n')
   const groups = signatureGroups(entry)
   if (groups.length < 2) return [renderHeading(entry, level, ctx), ...renderGroup(entry, groups[0], level, ctx)].join('\n\n')
   return groups.map((group, index) => {

@@ -46,6 +46,8 @@ export interface ApiDoc {
   mode?: EventMode
   /** The name of the instances of a class or interface, declared by `@instance`, such as `ctx` for `Context`. */
   instance?: string
+  /** The name under which an entry is shown, declared by `@rename`, which replaces the last segment of its path, such as `std.timer`. */
+  rename?: string
   /** The declarations of the types referenced by the `@expand` tags, in source order. */
   expands?: ApiDocExpand[]
   tags?: ApiDocTag[]
@@ -102,6 +104,8 @@ export interface DocsEntry {
    * `Context#fiber` declared in `fiber.ts`, which omits it from the members listed by its container.
    */
   augmented?: boolean
+  /** The id of the member that an inherited member is expanded from, such as `@cordisjs/timer:TimerService#timeout` for `cordis:Context#timeout`. */
+  origin?: string
   /** Normalized signature; overloads occupy one line each. */
   signature: string
   /** The names in {@link signature} that refer to entries or enum members, mapped to their identifiers. */
