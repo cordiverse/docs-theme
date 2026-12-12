@@ -299,6 +299,21 @@ describe('overloads', () => {
     assert.deepEqual(groups, [{ signatures: [sig(3)], doc: { summary: 'One.' } }])
   })
 
+  test('a group is deprecated when all of its signatures are', () => {
+    const groups = signatureGroups(entry('a:f', {
+      signature: [1, 2, 3].map(sig).join('\n'),
+      overloads: [
+        { signature: sig(1), doc: { summary: 'One.' }, deprecated: true },
+        { signature: sig(2) },
+        { signature: sig(3), doc: { summary: 'Two.' }, deprecated: true },
+      ],
+    }))
+    assert.deepEqual(groups, [
+      { signatures: [sig(1), sig(2)], doc: { summary: 'One.' } },
+      { signatures: [sig(3)], doc: { summary: 'Two.' }, deprecated: true },
+    ])
+  })
+
   test('the signatures of a group follow their names, and the group its documentation', () => {
     const text = renderEntry(entry('a:X#f', {
       overloads: [
@@ -322,15 +337,16 @@ describe('overloads', () => {
     const text = renderEntry(entry('a:X#f', {
       overloads: [
         { signature: 'f(a: A): void', doc: { summary: 'One.' } },
-        { signature: 'f(): void', doc: { summary: 'Two.', deprecated: 'Old.' } },
+        { signature: 'f(): void', doc: { summary: 'Two.', deprecated: 'Old.' }, deprecated: true },
       ],
       doc: { summary: 'One.' },
     }), 2)
+    // A group of deprecated overloads has the badge of deprecation.
     assert.equal(text, [
       '## x.f(<span class="ignore-header">a</span>) {#a-x-f}',
       '- `a`: `A`',
       'One.',
-      '## x.f() {#a-x-f-1 .ignore-header}',
+      '## x.f() <Badge type="danger" text="deprecated" /> {#a-x-f-1 .ignore-header}',
       '::: danger Deprecated\nOld.\n:::',
       'Two.',
     ].join('\n\n'))

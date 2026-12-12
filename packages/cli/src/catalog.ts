@@ -65,6 +65,8 @@ export interface ApiOverload {
   signature: string
   /** Omitted for overloads without their own JSDoc content. */
   doc?: ApiDoc
+  /** Whether the overload is tagged `@deprecated` while the entry is not deprecated as a whole. */
+  deprecated?: boolean
   /** Whether the overload is tagged `@hidden`, which omits its signature; its documentation still applies. */
   hidden?: boolean
 }
@@ -102,7 +104,11 @@ export interface DocsEntry {
   endLine?: number
   stability: Stability
   tag?: Exclude<Stability, 'stable'>
-  /** Whether the entry or one of its containers is tagged with `@deprecated`. */
+  /**
+   * Whether the entry or one of its containers is tagged with `@deprecated`. An overloaded
+   * callable is deprecated when all of its overloads are; otherwise its deprecated overloads
+   * are marked (see {@link ApiOverload.deprecated}).
+   */
   deprecated?: boolean
   /** Whether the entry is tagged `@hidden`, which omits it from the members listed by its container. */
   hidden?: boolean

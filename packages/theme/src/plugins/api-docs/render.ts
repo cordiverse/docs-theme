@@ -6,7 +6,7 @@ import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, memberGroup, type listedMembers } from './members.ts'
 import type { internalizeLinks } from './public.ts'
 import { parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
-import type { ApiDoc, ApiDocParam, DocsEntry } from '@cordisjs/docs-cli'
+import type { ApiDoc, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
 
 /** Labels of the generated sections. */
 export const LABELS = {
@@ -217,11 +217,13 @@ export function headingAnchors(entry: DocsEntry) {
  * - The heading of a signature group (`group`) shows the parameters of its first signature and
  *   has the anchor of the group (see {@link groupAnchor}). The outline shows only the heading
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
+ * - The `deprecated` badge follows `deprecated`, which is that of the entry by default and that
+ *   of the signature group whose signatures the heading shows (see {@link signatureGroups}).
  * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
  *   link to the source, which opens in a new tab and which the outline omits.
  */
-export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading) {
-  const badge = badges(entry)
+export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated) {
+  const badge = badges({ stability: entry.stability, deprecated })
   const { name, called } = entryName(entry, ctx)
   const prefix = PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
@@ -447,6 +449,8 @@ export function renderShape(entry: DocsEntry, shape: Shape | undefined, level: n
 export interface SignatureGroup {
   signatures: string[]
   doc?: ApiDoc
+  /** Whether all signatures of the group belong to deprecated overloads (see {@link ApiOverload.deprecated}). */
+  deprecated?: boolean
 }
 
 /**
@@ -460,18 +464,23 @@ export interface SignatureGroup {
  *   documentation, which may be inherited from an overridden member.
  *
  * Hidden overloads are grouped like the others, so that their documentation applies to the
- * overloads that share it, and are then removed; groups without signatures are omitted.
+ * overloads that share it, and are then removed; groups without signatures are omitted. A group
+ * whose signatures all belong to deprecated overloads is deprecated.
  */
 export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
   const overloads = entry.overloads ?? []
   if (!overloads.length) return [{ signatures: [entry.signature], doc: entry.doc }]
   const shared = !overloads.some(overload => overload.doc)
-  const groups: SignatureGroup[] = []
-  for (const { signature, doc, hidden } of overloads) {
-    if (!groups.length || (!shared && doc)) groups.push({ signatures: [], doc: shared ? entry.doc : doc })
-    if (!hidden) groups.at(-1)!.signatures.push(signature)
+  const groups: (SignatureGroup & { flags: boolean[] })[] = []
+  for (const { signature, doc, hidden, deprecated } of overloads) {
+    if (!groups.length || (!shared && doc)) groups.push({ signatures: [], doc: shared ? entry.doc : doc, flags: [] })
+    if (hidden) continue
+    groups.at(-1)!.signatures.push(signature)
+    groups.at(-1)!.flags.push(!!deprecated)
   }
-  return groups.filter(group => group.signatures.length)
+  return groups.filter(group => group.signatures.length).map(({ flags, ...group }) => {
+    return flags.every(Boolean) ? { ...group, deprecated: true } : group
+  })
 }
 
 /**
@@ -519,9 +528,10 @@ export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext 
   const mixin = ctx.mixin?.(entry.id)
   if (mixin) return renderMixin(entry, mixin, level, ctx)
   const groups = signatureGroups(entry)
-  if (groups.length < 2) return [renderHeading(entry, level, ctx), ...renderGroup(entry, groups[0], level, ctx)].join('\n\n')
+  const deprecated = (group?: SignatureGroup) => !!entry.deprecated || !!group?.deprecated
+  if (groups.length < 2) return [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx)].join('\n\n')
   return groups.map((group, index) => {
-    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index })
+    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
     return [heading, ...renderGroup(entry, group, level, ctx)].join('\n\n')
   }).join('\n\n')
 }
@@ -537,14 +547,15 @@ export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext 
 function renderMixin(entry: DocsEntry, mixin: DocsEntry, level: number, ctx: RenderContext) {
   const groups = signatureGroups(entry)
   const targets = signatureGroups(mixin)
+  const deprecated = (group?: SignatureGroup) => !!entry.deprecated || !!group?.deprecated
   if (groups.length < 2 || groups.length !== targets.length) {
-    return [renderHeading(entry, level, ctx), seeAlso([autolink(mixin.id)])].join('\n\n')
+    return [renderHeading(entry, level, ctx, undefined, groups.length < 2 ? deprecated(groups[0]) : !!entry.deprecated), seeAlso([autolink(mixin.id)])].join('\n\n')
   }
   return groups.map((group, index) => {
     const shape = parseSignature(mixin, targets[index].signatures[0])
     const label = inlineCode(shape?.kind === 'call' ? callName(mixin, shape, ctx) : displayName(mixin, ctx))
     const link = ctx.link?.(mixin.id, index) ?? `api:${mixin.id}`
-    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index })
+    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
     return [heading, seeAlso([`[${label}](<${link}>)`])].join('\n\n')
   }).join('\n\n')
 }
