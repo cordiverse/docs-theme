@@ -65,7 +65,7 @@ const cache = new WeakMap<Map<string, { entry: DocsEntry }>, Map<string, DocsEnt
  * by name. Only values are listed:
  * - type aliases are omitted, as the documentation shows no types by default;
  * - nested declarations are omitted, as their own directives document them;
- * - deprecated members and members tagged `@hidden` are omitted;
+ * - members tagged `@hidden` are omitted;
  * - members declared in module augmentations are omitted, as the pages of the modules that
  *   declare them document them with their own directives.
  *
@@ -83,7 +83,7 @@ export function listedMembers(owner: DocsEntry, entries: Map<string, { entry: Do
     cache.set(entries, children)
   }
   return (children.get(owner.id) ?? [])
-    .filter(entry => !entry.deprecated && !entry.hidden && !entry.augmented && !isDeclaration(entry) && entry.kind !== 'type')
+    .filter(entry => !entry.hidden && !entry.augmented && !isDeclaration(entry) && entry.kind !== 'type')
     .map(entry => ({ entry, group: GROUPS.indexOf(memberGroup(entry)), key: sortKey(entry) }))
     .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map(item => item.entry)

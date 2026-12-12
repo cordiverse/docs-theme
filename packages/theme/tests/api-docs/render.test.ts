@@ -169,7 +169,7 @@ describe('types', () => {
     ].join('\n\n'))
   })
 
-  test('enums list their members after the summary, without deprecated and hidden members', () => {
+  test('enums list their members after the summary with their badges, without hidden members', () => {
     const e = entry('a:E', {
       kind: 'enum',
       signature: "const enum E { A, B = 'b', C, D }",
@@ -188,6 +188,7 @@ describe('types', () => {
       [
         '- `A`: First\n  line. {#a-e.a}',
         `- \`B\`: <Badge type="warning" text="experimental" /> \`'b'\` {#a-e.b}`,
+        '- `C` <Badge type="warning" text="experimental" /> <Badge type="danger" text="deprecated" /> {#a-e.c}',
         '- `D` {#a-e.d}',
       ].join('\n'),
       '::: info\nSee: x\n:::',

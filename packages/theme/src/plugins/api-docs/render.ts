@@ -471,13 +471,13 @@ export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
  * Renders the members of an enum as a list of their names, explicit values and documentation,
  * such as `` `ACTIVE`: `'active'` text ``. Each item has the anchor of the member as its `id`,
  * such as `cordis-fiberstate.active` for `cordis:FiberState.ACTIVE`, written as an attribute
- * `{#<anchor>}` at the end of its first paragraph, which applies to the list item. Deprecated
- * members and members tagged `@hidden` are omitted, and experimental members carry their badge.
+ * `{#<anchor>}` at the end of its first paragraph, which applies to the list item. Members
+ * tagged `@hidden` are omitted, and experimental and deprecated members carry their badges.
  */
 export function renderEnumMembers(entry: DocsEntry, level: number) {
   const text = docText(level)
-  const items = (entry.members ?? []).filter(member => !member.deprecated && !member.hidden).map(member => {
-    const badge = member.stability === 'experimental' ? ' ' + BADGES.experimental : ''
+  const items = (entry.members ?? []).filter(member => !member.hidden).map(member => {
+    const badge = badges(member) ? ' ' + badges(member) : ''
     const doc = member.doc && [member.doc.summary, member.doc.remarks].filter(Boolean).map(value => text(value!)).join('\n\n')
     const label = inlineCode(member.name) + (member.value || doc ? ':' : '') + badge
     const item = typeItem(label, member.value && inlineCode(member.value), doc || undefined)

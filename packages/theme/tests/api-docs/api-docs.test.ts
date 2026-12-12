@@ -248,7 +248,7 @@ describe('members', () => {
   }
   const ctx = context(entries, pages)
 
-  test('a declaration lists the values among its members that no directive selects, except deprecated, hidden and augmented ones', () => {
+  test('a declaration lists the values among its members that no directive selects, except hidden and augmented ones', () => {
     assert.deepEqual(Object.fromEntries([...ctx.index].map(([id, placement]) => [id, placement.owner ?? placement.anchor])), {
       'm:Fiber': '',
       'm:Context': 'm-context',
@@ -256,6 +256,7 @@ describe('members', () => {
       'm:State': 'm-state',
       'm:Fiber#constructor': 'm:Fiber',
       'm:Fiber.is': 'm:Fiber',
+      'm:Fiber#await': 'm:Fiber',
       'm:Fiber#Ctx': 'm:Fiber',
       'm:Fiber#dispose': 'm:Fiber',
       'm:Fiber#state': 'm:Fiber',
@@ -305,6 +306,7 @@ describe('members', () => {
       '### new Fiber(<span class="ignore-header">ctx</span>) {#m-fiber-constructor}',
       '### Fiber.is(<span class="ignore-header">value</span>) {#m-fiber.is}',
       '## Instance Properties',
+      '### fiber.await <Badge type="danger" text="deprecated" /> {#m-fiber-await}',
       '### fiber.Ctx {#m-fiber-ctx}',
       '### fiber.state {#m-fiber-state}',
       '## Instance Methods',
