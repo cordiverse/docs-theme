@@ -133,6 +133,9 @@ describe('types', () => {
     const format = typeFormatter(entry('a:f', { references }), id => id !== 'a:Hidden')
     assert.equal(format('Fiber<Instance<P>> | undefined'),
       '<span class="api-type" v-pre>[Fiber](<api:a:Fiber>)\\<[Instance](<api:a:Instance>)\\<P\\>\\> \\| undefined</span>')
+    // The types that the entry expands are not linked, as their declarations follow.
+    const expands = [{ id: 'a:Fiber', code: 'class Fiber' }]
+    assert.equal(typeFormatter(entry('a:f', { references, doc: { expands } }), () => true)('Fiber'), '`Fiber`')
     // The longest mapped prefix of a dotted name is linked.
     assert.equal(format('Http.Config'), '<span class="api-type" v-pre>[Http](<api:a:Http>).Config</span>')
     // String literals, member names and entries that are not placed are kept as code.

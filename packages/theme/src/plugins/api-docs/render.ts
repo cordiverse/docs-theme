@@ -333,12 +333,15 @@ function isMemberName(type: string, start: number, end: number) {
  *   literals and except member and parameter names;
  * - of a dotted name, the longest prefix that is mapped, such as `Http` in `Http.x`.
  *
+ * The types that the entry expands (`@expand`) are not linked, as their declarations follow.
+ *
  * Markdown is parsed within the inline HTML element, so its text is escaped, and `v-pre`
  * prevents Vue from interpolating it. The element is not `<code>`, whose content the link
  * stages treat as code and leave unresolved.
  */
 export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolean = () => false): TypeFormatter {
   const references = entry.references ?? {}
+  const expanded = new Set([entry.doc, ...entry.overloads?.map(overload => overload.doc) ?? []].flatMap(doc => doc?.expands ?? []).map(item => item.id))
   return (type) => {
     let html = '', linked = false, last = 0
     const pattern = /(["'`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g
@@ -349,7 +352,7 @@ export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolea
       for (let length = parts.length; length > 0; length--) {
         const name = parts.slice(0, length).join('.')
         const id = Object.hasOwn(references, name) ? references[name] : undefined
-        if (!id || !linkable(id)) continue
+        if (!id || expanded.has(id) || !linkable(id)) continue
         html += escapeText(type.slice(last, start)) + `[${escapeText(name)}](<api:${id}>)`
         last = start + name.length
         linked = true
