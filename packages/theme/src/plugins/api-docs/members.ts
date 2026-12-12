@@ -62,9 +62,12 @@ const cache = new WeakMap<Map<string, { entry: DocsEntry }>, Map<string, DocsEnt
 
 /**
  * The members that the directive of a declaration lists, sorted by {@link MemberGroup} and then
- * by name. Deprecated members and members tagged `@hidden` are omitted, as are nested
- * declarations, which are documented by their own directives. The catalogs contain no internal
- * or private members.
+ * by name. Only values are listed:
+ * - type aliases are omitted, as the documentation shows no types by default;
+ * - nested declarations are omitted, as their own directives document them;
+ * - deprecated members and members tagged `@hidden` are omitted.
+ *
+ * The catalogs contain no internal or private members.
  */
 export function listedMembers(owner: DocsEntry, entries: Map<string, { entry: DocsEntry }>) {
   let children = cache.get(entries)
@@ -78,7 +81,7 @@ export function listedMembers(owner: DocsEntry, entries: Map<string, { entry: Do
     cache.set(entries, children)
   }
   return (children.get(owner.id) ?? [])
-    .filter(entry => !entry.deprecated && !entry.hidden && !isDeclaration(entry))
+    .filter(entry => !entry.deprecated && !entry.hidden && !isDeclaration(entry) && entry.kind !== 'type')
     .map(entry => ({ entry, group: GROUPS.indexOf(memberGroup(entry)), key: sortKey(entry) }))
     .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map(item => item.entry)

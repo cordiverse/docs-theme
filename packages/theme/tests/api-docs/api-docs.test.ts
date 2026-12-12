@@ -230,6 +230,7 @@ describe('members', () => {
     prop('m:Fiber#Ctx'),
     entry('m:Fiber.is', { signature: 'is(value: any): boolean' }),
     entry('m:Fiber.Options', { kind: 'interface', signature: 'interface Options' }),
+    entry('m:Fiber.Settled', { kind: 'type', signature: 'type Settled = 1 | 2' }),
     prop('m:Fiber.Options#timeout'),
     entry('m:State', { kind: 'enum', signature: 'enum State { A }', members: [{ name: 'A', stability: 'stable' }] }),
     entry('m:Context', { kind: 'class', signature: 'class Context' }),
@@ -243,7 +244,7 @@ describe('members', () => {
   }
   const ctx = context(entries, pages)
 
-  test('a declaration lists its members that no directive selects, except deprecated, hidden and nested declarations', () => {
+  test('a declaration lists the values among its members that no directive selects, except deprecated and hidden ones', () => {
     assert.deepEqual(Object.fromEntries([...ctx.index].map(([id, placement]) => [id, placement.owner ?? placement.anchor])), {
       'm:Fiber': '',
       'm:Context': 'm-context',
