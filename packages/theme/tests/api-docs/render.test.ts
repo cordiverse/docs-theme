@@ -155,16 +155,16 @@ describe('types', () => {
     assert.equal(typeFormatter(entry('a:f', { references }))('Fiber'), '`Fiber`')
   })
 
-  test('expanded types follow the types of the signature as code blocks', () => {
+  test('expanded types follow the types of the signature in one code block', () => {
     const settled = entry('a:Fiber#settled', {
       kind: 'property',
       signature: 'readonly settled: Settled | undefined',
-      doc: { summary: 'The result.', expands: [{ id: 'a:Fiber.Settled', code: 'type Settled =\n  | 1\n  | 2' }] },
+      doc: { summary: 'The result.', expands: [{ id: 'a:Fiber.Settled', code: 'type Settled =\n  | 1\n  | 2' }, { id: 'a:Fiber.Options', code: 'interface Options {}' }] },
     })
     assert.equal(renderEntry(settled, 3), [
       '### fiber.settled {#a-fiber-settled}',
       '- type: `Settled | undefined`',
-      '```ts\ntype Settled =\n  | 1\n  | 2\n```',
+      '```ts\ntype Settled =\n  | 1\n  | 2\n\ninterface Options {}\n```',
       'The result.',
     ].join('\n\n'))
   })

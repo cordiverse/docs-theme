@@ -501,7 +501,7 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  *   the documentation of the return value on the first signature; documented parameters of no
  *   signature follow the types of the last signature;
  * - the declarations of the types expanded by the documentation (`@expand`) follow the types
- *   of the signatures as code blocks;
+ *   of the signatures in one code block, separated by blank lines;
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
@@ -560,7 +560,8 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
     if (shapes.length < 2 || shape?.kind !== 'call') return list
     return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
   }).filter(Boolean)
-  for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
+  const expands = group.doc?.expands ?? []
+  if (expands.length) blocks.push(codeBlock(expands.map(item => item.code).join('\n\n')))
   if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : [], ctx))
   else if (members) blocks.push(members)
   return blocks
