@@ -189,8 +189,7 @@ describe('types', () => {
         `- \`B\`: <Badge type="warning" text="experimental" /> \`'b'\` {#a-e.b}`,
         '- `D` {#a-e.d}',
       ].join('\n'),
-      '**See also**',
-      '- x',
+      '::: info\nSee: x\n:::',
     ].join('\n\n'))
   })
 
@@ -229,8 +228,7 @@ describe('documentation', () => {
       '**Examples**',
       '```ts\nctx.use(foo)\n```',
       '```ts\nctx.use(bar)\n```',
-      '**See also**',
-      '- [`Context.on`](api:cordis:Context#on)\n- <https://example.com>',
+      '::: info\nSee:\n\n- [`Context.on`](api:cordis:Context#on)\n- <https://example.com>\n:::',
       '**Throws:** `TypeError` on failure.',
       '**Sealed**',
     ])

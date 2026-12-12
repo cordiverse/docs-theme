@@ -21,8 +21,7 @@ export const LABELS = {
   mode: 'Dispatch mode',
   example: 'Example',
   examples: 'Examples',
-  see: 'See also',
-  mixin: 'see',
+  see: 'See',
 }
 
 /** Badges appended to the heading, by stability and deprecation. */
@@ -262,7 +261,16 @@ function capitalize(name: string) {
 /** A container with a fence longer than any colon run in its content. */
 function container(type: string, title: string, content: string) {
   const fence = ':'.repeat(Math.max(3, longestRun(content, ':') + 1))
-  return `${fence} ${type} ${title}\n${content}\n${fence}`
+  return `${fence} ${type}${title ? ' ' + title : ''}\n${content}\n${fence}`
+}
+
+/**
+ * Renders references as an `info` container: `See: <reference>` for one reference, or `See:`
+ * followed by a list of them.
+ */
+function seeAlso(items: string[]) {
+  const content = items.length === 1 ? `${LABELS.see}: ${items[0]}` : `${LABELS.see}:\n\n${items.map(listItem).join('\n')}`
+  return container('info', '', content)
 }
 
 /**
@@ -295,8 +303,7 @@ export function renderDoc(doc: ApiDoc, level: number, typed = false, details: st
     }
   }
   if (doc.see?.length) {
-    blocks.push(`**${LABELS.see}**`)
-    blocks.push(doc.see.map(item => listItem(text(item))).join('\n'))
+    blocks.push(seeAlso(doc.see.map(text)))
   }
   for (const tag of doc.tags ?? []) {
     const name = capitalize(tag.name)
@@ -492,7 +499,7 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
- * shows, renders only its headings, each followed by `see:` with a link to the mixin (see
+ * shows, renders only its headings, each followed by `See:` with a link to the mixin (see
  * {@link renderMixin}).
  */
 export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
@@ -508,7 +515,7 @@ export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext 
 
 /**
  * Renders an entry with a placed mixin, which shows its documentation, as its heading followed
- * by `see:` with a link to the mixin, such as `- see: [\`ctx.timeout()\`](...)`. When the entry
+ * by `See:` in an `info` container with a link to the mixin (see {@link seeAlso}). When the entry
  * and the mixin have the same number of signature groups, which an entry expanded by `Pick`
  * has, each group of the entry has a heading of its own, followed by a link to the heading of
  * the corresponding group of the mixin, labeled with its parameters, such as
@@ -518,14 +525,14 @@ function renderMixin(entry: DocsEntry, mixin: DocsEntry, level: number, ctx: Ren
   const groups = signatureGroups(entry)
   const targets = signatureGroups(mixin)
   if (groups.length < 2 || groups.length !== targets.length) {
-    return [renderHeading(entry, level, ctx), listItem(`${LABELS.mixin}: ${autolink(mixin.id)}`)].join('\n\n')
+    return [renderHeading(entry, level, ctx), seeAlso([autolink(mixin.id)])].join('\n\n')
   }
   return groups.map((group, index) => {
     const shape = parseSignature(mixin, targets[index].signatures[0])
     const label = inlineCode(shape?.kind === 'call' ? callName(mixin, shape, ctx) : displayName(mixin, ctx))
     const link = ctx.link?.(mixin.id, index) ?? `api:${mixin.id}`
     const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index })
-    return [heading, listItem(`${LABELS.mixin}: [${label}](<${link}>)`)].join('\n\n')
+    return [heading, seeAlso([`[${label}](<${link}>)`])].join('\n\n')
   }).join('\n\n')
 }
 

@@ -164,9 +164,9 @@ describe('directive expansion', () => {
       '',
       '### ctx.on() {#cordis-context-on}',
       '',
-      '**See also**',
-      '',
-      '- [`Context.off`](doc:cordis/reference/events.md#cordis-context-off)',
+      '::: info',
+      'See: [`Context.off`](doc:cordis/reference/events.md#cordis-context-off)',
+      ':::',
       '',
     ].join('\n') })
   })
@@ -214,9 +214,9 @@ describe('directive expansion', () => {
       '',
       '### ctx.on() {#cordis-context-on}',
       '',
-      '**See also**',
-      '',
-      '- [`Context.off`](#cordis-context-off)',
+      '::: info',
+      'See: [`Context.off`](#cordis-context-off)',
+      ':::',
     ].join('\n'))
   })
 })
@@ -332,7 +332,7 @@ describe('mixins', () => {
     const ctx = context(entries, { 'timer.md': page })
     const { text, errors } = expandApiDocs(page, 'timer.md', ctx)
     assert.deepEqual(errors, [])
-    assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n- see: \[`ctx\.sleep\(\)`\]\(<#m-context-sleep>\)\n/)
+    assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n::: info\nSee: \[`ctx\.sleep\(\)`\]\(<#m-context-sleep>\)\n:::\n/)
     assert.match(text, /### ctx\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-context-sleep\}\n\n- `ms`: `number`\n\nSleep\./)
     // `@rename` changes the name, but not the anchor.
     assert.match(text, /### ctx\.std\.timer \{#m-context-std_timer\}/)
@@ -353,9 +353,9 @@ describe('mixins', () => {
     assert.deepEqual(errors, [])
     assert.ok(text.includes([
       '### timer.wait(<span class="ignore-header">callback, delay</span>) {#m-timer-wait}',
-      '- see: [`ctx.wait(callback, delay)`](<doc:site/context.md#m-context-wait>)',
+      '::: info\nSee: [`ctx.wait(callback, delay)`](<doc:site/context.md#m-context-wait>)\n:::',
       '### timer.wait(<span class="ignore-header">delay</span>) {#m-timer-wait-1 .ignore-header}',
-      '- see: [`ctx.wait(delay)`](<doc:site/context.md#m-context-wait-1>)',
+      '::: info\nSee: [`ctx.wait(delay)`](<doc:site/context.md#m-context-wait-1>)\n:::',
     ].join('\n\n')), text)
   })
 
