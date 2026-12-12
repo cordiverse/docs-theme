@@ -16,6 +16,20 @@ export interface CatalogEntry {
   entry: DocsEntry
   /** Identifier of the source providing the entry. */
   source: string
+  /** The permanent URL of the declaration of the entry on GitHub, if the repository of the source is known (see {@link sourceUrl}). */
+  url?: string
+}
+
+/**
+ * The permanent URL of the declaration of an entry on GitHub, at the commit of its catalog, such as
+ * `https://github.com/cordiverse/cordis/blob/<commit>/packages/core/src/fiber.ts#L589-L671`.
+ * The fragment selects the lines of the declaration, or its first line when the catalog has no
+ * last line or the declaration occupies one line.
+ */
+export function sourceUrl(repo: string, commit: string, entry: Pick<DocsEntry, 'file' | 'line' | 'endLine'>) {
+  const path = entry.file.split('/').map(encodeURIComponent).join('/')
+  const lines = entry.endLine && entry.endLine > entry.line ? `L${entry.line}-L${entry.endLine}` : `L${entry.line}`
+  return `https://github.com/${repo}/blob/${commit}/${path}#${lines}`
 }
 
 export interface Catalogs {
@@ -39,13 +53,14 @@ function readCatalog(file: string): DocsCatalog | undefined {
 
 /**
  * Reads and merges the catalogs of the sources, in the given order. A source without a
- * catalog file provides no entries. Errors:
+ * catalog file provides no entries. The entries of a source with a GitHub repository (`repo`)
+ * link to their declarations at the commit of the catalog (see {@link sourceUrl}). Errors:
  * - an unreadable or invalid catalog, whose entries are omitted;
  * - an entry whose key differs from its `id`, which is omitted;
  * - an id provided by several sources, of which the first source is kept;
  * - ids sharing an anchor, including the anchors of the headings of signature groups.
  */
-export function loadCatalogs(sources: { id: string; dir: string }[]): Catalogs {
+export function loadCatalogs(sources: { id: string; dir: string; repo?: string }[]): Catalogs {
   const entries = new Map<string, CatalogEntry>()
   const errors: string[] = []
   for (const source of sources) {
@@ -68,7 +83,8 @@ export function loadCatalogs(sources: { id: string; dir: string }[]): Catalogs {
         errors.push(`API entry "${id}" is provided by both source "${existing.source}" and source "${source.id}"`)
         continue
       }
-      entries.set(id, { entry, source: source.id })
+      const url = source.repo && catalog.source_commit ? sourceUrl(source.repo, catalog.source_commit, entry) : undefined
+      entries.set(id, { entry, source: source.id, ...(url ? { url } : {}) })
     }
   }
   errors.push(...findAnchorConflicts(entries.keys(), id => headingAnchors(entries.get(id)!.entry)))

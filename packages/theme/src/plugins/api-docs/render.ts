@@ -1,5 +1,6 @@
 // Rendering of API entries as Markdown. All presentation choices are made in this module.
 
+import { escapeHtml } from '../doc-links/destinations.ts'
 import { entryAnchor, splitPath } from './anchor.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, memberGroup, type listedMembers } from './members.ts'
@@ -82,6 +83,8 @@ export interface RenderContext {
    * internal links (see {@link internalizeLinks}).
    */
   internalize?: (text: string) => string
+  /** The URL of the source of the entry with the id, which its headings link to, if any. */
+  source?: (id: string) => string | undefined
 }
 
 /**
@@ -214,6 +217,8 @@ export function headingAnchors(entry: DocsEntry) {
  * - The heading of a signature group (`group`) shows the parameters of its first signature and
  *   has the anchor of the group (see {@link groupAnchor}). The outline shows only the heading
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
+ * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
+ *   link to the source, which opens in a new tab and which the outline omits.
  */
 export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading) {
   const badge = badges(entry)
@@ -227,7 +232,9 @@ export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContex
     title += params ? `(<span class="ignore-header">${escapeText(params)}</span>)` : '()'
   }
   const attrs = group ? `#${groupAnchor(entry.id, group.index)}${group.index ? ' .ignore-header' : ''}` : `#${entryAnchor(entry.id)}`
-  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''} {${attrs}}`
+  const url = ctx.source?.(entry.id)
+  const source = url ? ` <a class="api-source ignore-header" href="${escapeHtml(url)}" target="_blank" rel="noreferrer" title="View source" aria-label="View source"></a>` : ''
+  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''}${source} {${attrs}}`
 }
 
 /**

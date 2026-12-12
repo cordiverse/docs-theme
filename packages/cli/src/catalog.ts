@@ -91,8 +91,15 @@ export interface DocsEntry {
   path: string
   name: string
   kind: ApiKind
+  /** The file of the primary declaration, relative to the root of the repository. */
   file: string
+  /** The 1-based first line of the primary declaration. */
   line: number
+  /**
+   * The 1-based last line of the primary declaration, including the overloads and the
+   * implementation that directly follow it. Catalogs of earlier versions omit it.
+   */
+  endLine?: number
   stability: Stability
   tag?: Exclude<Stability, 'stable'>
   /** Whether the entry or one of its containers is tagged with `@deprecated`. */

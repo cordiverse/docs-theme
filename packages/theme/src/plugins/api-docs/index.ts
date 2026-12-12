@@ -79,9 +79,9 @@ export function createApiDocs({ srcDir, sources, mounts, publicUrl, pageTitle, o
   const transform: SourceTransform = {
     name: 'api-docs',
     stage: Stage.Directives,
-    transform(source, { file }) {
+    transform(source, { file, target }) {
       if (!loaded) throw new Error('API documentation used before the catalogs are loaded')
-      const { text, errors } = expandApiDocs(source, file, ctx)
+      const { text, errors } = expandApiDocs(source, file, ctx, target)
       if (!errors.length) return text
       if (strict) throw new Error(formatErrors(file, errors))
       warn(formatErrors(file, errors))
@@ -90,7 +90,7 @@ export function createApiDocs({ srcDir, sources, mounts, publicUrl, pageTitle, o
   }
 
   function digest() {
-    return JSON.stringify([[...ctx.entries.values()].map(item => item.entry), [...ctx.index]])
+    return JSON.stringify([[...ctx.entries.values()], [...ctx.index]])
   }
 
   function plugin(): Plugin {

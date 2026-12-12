@@ -1,4 +1,5 @@
 import { SRC_DIR } from '@cordisjs/docs-cli'
+import type { SourceTarget } from '../source-transforms/index.ts'
 import { parseDirectives } from './directives.ts'
 import { renderContext, resolveApiLinks, type buildIndex, type LinkContext } from './links.ts'
 import { listedMembers } from './members.ts'
@@ -25,8 +26,9 @@ export interface ApiDocsError {
  * - a repeated directive of an entry is replaced by its body.
  *
  * @param file - page path relative to `srcDir`, in POSIX form
+ * @param target - the target of the page source (see {@link renderContext})
  */
-export function expandApiDocs(source: string, file: string, ctx: LinkContext): { text: string; errors: ApiDocsError[] } {
+export function expandApiDocs(source: string, file: string, ctx: LinkContext, target?: SourceTarget): { text: string; errors: ApiDocsError[] } {
   const errors: ApiDocsError[] = []
   const resolved = resolveApiLinks(source, file, ctx)
   errors.push(...resolved.errors)
@@ -55,7 +57,7 @@ export function expandApiDocs(source: string, file: string, ctx: LinkContext): {
         return placement?.owner === directive.id && placement.file === file && placement.line === line
       })
       // The body is resolved with the page, so that its links are not resolved again.
-      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body, renderContext(ctx, file)), file, ctx)
+      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body, renderContext(ctx, file, target)), file, ctx)
       for (const error of result.errors) {
         errors.push({ line, message: `in the documentation of "${directive.id}": ${error.message}` })
       }

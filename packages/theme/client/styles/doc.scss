@@ -180,3 +180,18 @@ html:not(.dark) .dark-only {
 html.dark .light-only {
   display: none;
 }
+
+// The link from the heading of an API entry to the source of its declaration.
+.vp-doc .api-source {
+  float: right;
+  width: 18px;
+  height: 1lh;
+  margin-left: 12px;
+  background-color: var(--vp-c-text-3);
+  mask: url('../icons/source.svg') center / 18px no-repeat;
+  transition: background-color 0.25s;
+
+  &:hover {
+    background-color: var(--vp-c-brand-1);
+  }
+}

@@ -85,6 +85,29 @@ describe('catalogs', () => {
   })
 })
 
+describe('source links', () => {
+  test('entries link to their declarations at the commit of the catalog', () => {
+    const a = entry('cordis:A', { file: 'packages/core/src/a.ts', line: 3, endLine: 5 })
+    const b = entry('cordis:B', { line: 7, endLine: 7 })
+    writeCatalog('cordis', JSON.stringify({ schema_version: 2, source_commit: 'abc', entries: { [a.id]: a, [b.id]: b } }))
+    writeCatalog('webui', [])
+    const { entries } = loadCatalogs(sources)
+    assert.equal(entries.get('cordis:A')!.url, 'https://github.com/cordiverse/cordis/blob/abc/packages/core/src/a.ts#L3-L5')
+    assert.equal(entries.get('cordis:B')!.url, 'https://github.com/cordiverse/cordis/blob/abc/src/index.ts#L7')
+    // A source without a repository provides no links.
+    assert.equal(loadCatalogs(sources.map(({ id, dir }) => ({ id, dir }))).entries.get('cordis:A')!.url, undefined)
+  })
+
+  test('headings of the html target link to the sources of their entries', () => {
+    const page = '::: api cordis:Context#use\n:::\n'
+    const ctx = context([Context, entry('cordis:Context#use')], { 'context.md': page })
+    ctx.entries.get('cordis:Context#use')!.url = 'https://github.com/cordiverse/cordis/blob/abc/src/index.ts#L1'
+    const link = '<a class="api-source ignore-header" href="https://github.com/cordiverse/cordis/blob/abc/src/index.ts#L1" target="_blank" rel="noreferrer" title="View source" aria-label="View source"></a>'
+    assert.equal(expandApiDocs(page, 'context.md', ctx, 'html').text.split('\n')[0], `### ctx.use() ${link} {#cordis-context-use}`)
+    assert.equal(expandApiDocs(page, 'context.md', ctx, 'markdown').text.split('\n')[0], '### ctx.use() {#cordis-context-use}')
+  })
+})
+
 describe('link index', () => {
   test('an entry maps to its first directive by page path, then by position', () => {
     const ctx = context([entry('cordis:A'), entry('cordis:B')], {

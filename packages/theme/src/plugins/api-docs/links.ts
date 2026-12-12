@@ -1,5 +1,6 @@
 import { escapeHtml, findDestinations } from '../doc-links/destinations.ts'
 import { docLink } from '../doc-links/index.ts'
+import type { SourceTarget } from '../source-transforms/index.ts'
 import type { MountTable } from '@cordisjs/docs-cli'
 import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
@@ -105,9 +106,12 @@ export function isPlaced(id: string, ctx: LinkContext) {
  *
  * @param file - the page of the rendered text, relative to `srcDir` in POSIX form, to which
  *   links to the headings of signature groups are resolved
+ * @param target - the target of the rendered text; only headings of the `html` target link to
+ *   the sources of their entries
  */
-export function renderContext(ctx: LinkContext, file?: string): RenderContext {
+export function renderContext(ctx: LinkContext, file?: string, target?: SourceTarget): RenderContext {
   return {
+    source: target === 'html' ? id => ctx.entries.get(id)?.url : undefined,
     linkable: id => isPlaced(id, ctx),
     instance: id => ctx.entries.get(id)?.entry.doc?.instance,
     mixin: (id) => {
