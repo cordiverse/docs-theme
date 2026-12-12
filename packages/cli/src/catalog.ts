@@ -44,7 +44,16 @@ export interface ApiDoc {
   deprecated?: string
   examples?: string[]
   mode?: EventMode
+  /** The declarations of the types referenced by the `@expand` tags, in source order. */
+  expands?: ApiDocExpand[]
   tags?: ApiDocTag[]
+}
+
+export interface ApiDocExpand {
+  /** The identifier of the type alias or interface, such as `cordis:Fiber.Settled`. */
+  id: string
+  /** The source text of its declarations. */
+  code: string
 }
 
 export interface ApiOverload {

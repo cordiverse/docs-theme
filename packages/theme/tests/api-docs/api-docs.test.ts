@@ -223,7 +223,7 @@ describe('members', () => {
   const entries = [
     entry('m:Fiber', { kind: 'class', signature: 'class Fiber', doc: { summary: 'A fiber.' } }),
     entry('m:Fiber#constructor', { kind: 'constructor', signature: 'constructor(ctx: Context): Fiber' }),
-    prop('m:Fiber#state'),
+    prop('m:Fiber#state', { doc: { expands: [{ id: 'm:Fiber.Settled', code: 'type Settled = 1 | 2' }] } }),
     entry('m:Fiber#dispose', { signature: 'dispose(): void' }),
     prop('m:Fiber#await', { deprecated: true }),
     prop('m:Fiber#uid', { hidden: true }),
@@ -257,6 +257,8 @@ describe('members', () => {
       'm:Fiber#state': 'm:Fiber',
       'm:Context#fiber': 'm:Context',
       'm:Context#emit': 'm:Context',
+      // A type is linked to the entry that expands it.
+      'm:Fiber.Settled': 'm-fiber-state',
     })
     const links = resolveApiLinks('<api:m:Fiber> <api:m:Fiber#state>', 'cordis/reference/fiber.md', ctx).text
     assert.equal(links, '[`Fiber`](<#>) [`fiber.state`](<#m-fiber-state>)')

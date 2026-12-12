@@ -369,6 +369,8 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - The documentation of a parameter is shown on the first signature of the group with that
  *   parameter, and the documentation of the return value on the first signature. Documented
  *   parameters of no signature follow the types of the last signature.
+ * - The declarations of the types expanded by the documentation of a group (`@expand`) follow
+ *   the types of its signatures as code blocks.
  * - The members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * @param heading - whether the heading is rendered; a flat directive renders the declaration
@@ -394,6 +396,7 @@ export function renderEntry(entry: DocsEntry, level: number, heading = true) {
       return inlineCode(callName(entry, shape)) + (list ? '\n\n' + list : '')
     }).filter(Boolean)
     blocks.push(...items)
+    for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
     if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : []))
     else if (members) blocks.push(members)
   }

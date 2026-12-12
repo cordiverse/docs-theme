@@ -28,7 +28,9 @@ export interface Placement {
  *   their paths and directives in source order, so an entry selected by several directives
  *   maps to the first one;
  * - a member of a declaration (see {@link listedMembers}) that no directive selects maps to the
- *   directive of the declaration, which lists it.
+ *   directive of the declaration, which lists it;
+ * - a type that no directive selects maps to the first entry above whose documentation expands
+ *   it (`@expand`), with the anchor of that entry.
  *
  * Directives of unknown entries are skipped; the pages report them when rendered.
  */
@@ -49,6 +51,12 @@ export function buildIndex(pages: { file: string; source: string }[], entries: M
     for (const member of listedMembers(owner, entries)) {
       if (index.has(member.id)) continue
       index.set(member.id, { file: placement.file, line: placement.line, anchor: entryAnchor(member.id), owner: id })
+    }
+  }
+  for (const [id, placement] of [...index]) {
+    const { doc, overloads = [] } = entries.get(id)!.entry
+    for (const { id: type } of [doc, ...overloads.map(overload => overload.doc)].flatMap(doc => doc?.expands ?? [])) {
+      if (!index.has(type)) index.set(type, { file: placement.file, line: placement.line, anchor: placement.anchor })
     }
   }
   return index

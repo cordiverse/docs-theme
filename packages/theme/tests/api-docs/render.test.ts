@@ -121,6 +121,20 @@ describe('types', () => {
     assert.equal(renderEntry(entry('a:C#constructor', { kind: 'constructor', signature: 'constructor(): C' }), 2), '## new C() {#a-c-constructor}')
   })
 
+  test('expanded types follow the types of the signature as code blocks', () => {
+    const settled = entry('a:Fiber#settled', {
+      kind: 'property',
+      signature: 'readonly settled: Settled | undefined',
+      doc: { summary: 'The result.', expands: [{ id: 'a:Fiber.Settled', code: 'type Settled =\n  | 1\n  | 2' }] },
+    })
+    assert.equal(renderEntry(settled, 3), [
+      '### fiber.settled {#a-fiber-settled}',
+      '- type: `Settled | undefined`',
+      '```ts\ntype Settled =\n  | 1\n  | 2\n```',
+      'The result.',
+    ].join('\n\n'))
+  })
+
   test('enums list their members after the summary, without deprecated and hidden members', () => {
     const e = entry('a:E', {
       kind: 'enum',
