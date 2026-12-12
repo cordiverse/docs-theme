@@ -6,7 +6,7 @@ import type { Source } from '@cordisjs/docs-cli'
 import type { MountTable } from '@cordisjs/docs-cli'
 import { Stage, type SourceTransform } from '../source-transforms/index.ts'
 import { catalogFile, loadCatalogs, type CatalogEntry } from './catalog.ts'
-import { expandApiDocs } from './expand.ts'
+import { expandApiDocs, formatErrors } from './expand.ts'
 import { buildIndex, type LinkContext, type Placement } from './links.ts'
 
 export interface ApiDocsOptions {
@@ -35,11 +35,15 @@ const USES_API = /^ {0,3}:{3,}\s*api\b|api:/im
  *   is resolved, and updates them in dev;
  * - `load`: loads the catalogs and the directive index of the given pages directly.
  *
- * Catalog errors fail the build and are logged in dev; page errors are thrown by the transform.
+ * Catalog errors and page errors, such as unknown entries, fail the build. In dev, they are
+ * logged, and the transform renders the fallbacks of invalid content (see {@link expandApiDocs}).
+ * The transform is strict until the plugin resolves the config of a dev server.
  */
 export function createApiDocs({ srcDir, sources, mounts, onChange }: ApiDocsOptions) {
   const ctx: LinkContext = { entries: new Map<string, CatalogEntry>(), index: new Map<string, Placement>(), mounts }
   let loaded = false
+  let strict = true
+  let warn = (message: string) => console.warn(message)
   /** Pages that contain directives or `api:` links. */
   let users = new Set<string>()
 
@@ -73,7 +77,11 @@ export function createApiDocs({ srcDir, sources, mounts, onChange }: ApiDocsOpti
     stage: Stage.Directives,
     transform(source, { file }) {
       if (!loaded) throw new Error('API documentation used before the catalogs are loaded')
-      return expandApiDocs(source, file, ctx)
+      const { text, errors } = expandApiDocs(source, file, ctx)
+      if (!errors.length) return text
+      if (strict) throw new Error(formatErrors(file, errors))
+      warn(formatErrors(file, errors))
+      return text
     },
   }
 
@@ -132,6 +140,8 @@ export function createApiDocs({ srcDir, sources, mounts, onChange }: ApiDocsOpti
       // Synchronous, so that the index is ready before other plugins parse pages in this hook.
       configResolved(config) {
         site = (config as typeof config & { vitepress?: SiteConfig }).vitepress
+        strict = config.command === 'build'
+        if (site) warn = message => site!.logger.warn(message, { timestamp: true })
         // VitePress resolves the Vite config of the client and SSR builds with the same plugins.
         if (!site || loaded) return
         const errors = load(site.pages)

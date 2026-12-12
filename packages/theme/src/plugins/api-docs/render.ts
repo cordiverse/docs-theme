@@ -159,6 +159,15 @@ export function renderHeading(entry: DocsEntry, level: number) {
 }
 
 /**
+ * The heading of an entry absent from the catalogs, named after its path, such as
+ * `fiber.settled` for `cordis:Fiber#settled`, with the anchor that the entry would have.
+ */
+export function renderMissing(id: string, level: number) {
+  const path = id.slice(id.indexOf(':') + 1)
+  return `${'#'.repeat(level)} ${escapeText(pathName(path))} {#${entryAnchor(id)}}`
+}
+
+/**
  * Shifts the ATX headings of documentation text so that the highest one has level `min`,
  * keeping their relative levels and clamping them to 6. Headings in code blocks are kept.
  */

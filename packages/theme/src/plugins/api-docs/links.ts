@@ -99,6 +99,9 @@ export function resolveApiLink(href: string, file: string, ctx: LinkContext): { 
  * Replaces the destinations of `api:` links in Markdown text, leaving code and other text
  * untouched. An autolink `<api:id>` becomes a link labeled with the entry's display name.
  *
+ * A link that cannot be resolved is reported and points to `#<anchor>` of its entry id on
+ * the same page, labeled with the entry id for an autolink, so that the text is still rendered.
+ *
  * @param file - page path relative to `srcDir`, in POSIX form
  */
 export function resolveApiLinks(text: string, file: string, ctx: LinkContext): { text: string; errors: LinkError[] } {
@@ -107,19 +110,23 @@ export function resolveApiLinks(text: string, file: string, ctx: LinkContext): {
   for (const destination of findDestinations(text)) {
     const { href, start, end, line } = destination
     if (!SCHEME.test(href)) continue
-    const result = resolveApiLink(href, file, ctx)
+    let result = resolveApiLink(href, file, ctx)
     if ('error' in result) {
       errors.push({ line, message: result.error })
-    } else if (start === undefined || end === undefined) {
-      errors.push({ line, message: `cannot locate "${href}" in the source` })
-    } else {
-      let link = destination.html ? escapeHtml(result.link) : result.link
-      if (destination.automatic) {
-        const label = inlineCode(displayName(ctx.entries.get(result.id)!.entry))
-        link = `[${label}](<${link}>)`
-      }
-      edits.push({ start, end, text: link })
+      const id = lookup(href, ctx)
+      result = { id, link: '#' + entryAnchor(id) }
     }
+    if (start === undefined || end === undefined) {
+      errors.push({ line, message: `cannot locate "${href}" in the source` })
+      continue
+    }
+    let link = destination.html ? escapeHtml(result.link) : result.link
+    if (destination.automatic) {
+      const item = ctx.entries.get(result.id)
+      const label = inlineCode(item ? displayName(item.entry) : result.id)
+      link = `[${label}](<${link}>)`
+    }
+    edits.push({ start, end, text: link })
   }
   for (const edit of edits.sort((a, b) => b.start - a.start)) {
     text = text.slice(0, edit.start) + edit.text + text.slice(edit.end)

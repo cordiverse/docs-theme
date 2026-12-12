@@ -7,7 +7,7 @@ import type { Source } from '@cordisjs/docs-cli'
 import { expandLinks } from '../../src/plugins/doc-links/index.ts'
 import { MountTable } from '@cordisjs/docs-cli'
 import { loadCatalogs, type CatalogEntry } from '../../src/plugins/api-docs/catalog.ts'
-import { expandApiDocs } from '../../src/plugins/api-docs/expand.ts'
+import { expandApiDocs, formatErrors } from '../../src/plugins/api-docs/expand.ts'
 import { createApiDocs } from '../../src/plugins/api-docs/index.ts'
 import { buildIndex, resolveApiLinks, type LinkContext } from '../../src/plugins/api-docs/links.ts'
 import type { DocsEntry } from '@cordisjs/docs-cli'
@@ -134,7 +134,7 @@ describe('directive expansion', () => {
 
   test('directives are replaced by the rendered entries and their bodies', () => {
     const file = 'cordis/reference/context.md'
-    assert.equal(expandApiDocs(pages[file], file, ctx), [
+    assert.deepEqual(expandApiDocs(pages[file], file, ctx), { errors: [], text: [
       '# Context',
       '',
       '### ctx.use() {#cordis-context-use}',
@@ -149,32 +149,56 @@ describe('directive expansion', () => {
       '',
       '- [`Context.off`](doc:cordis/reference/events.md#cordis-context-off)',
       '',
-    ].join('\n'))
+    ].join('\n') })
   })
 
-  test('errors of a page are aggregated with their locations', () => {
+  test('invalid content is reported with its location and expanded to a fallback', () => {
     const file = 'cordis/reference/bad.md'
     const input = [
-      '[x](api:cordis:Nope)',
+      '[x](api:cordis:Nope) <api:cordis:Nope>',
+      '',
       '::: api cordis:Context#use',
       ':::',
+      '',
       '::: api cordis:Context#use',
+      'Repeated.',
       ':::',
-      '::: api cordis:A cordis:B',
+      '',
+      '::: api cordis:Fiber#settled',
+      'Body.',
       ':::',
+      '',
       '::: api cordis:Context#on',
       ':::',
     ].join('\n')
     const local = context([use, on], { [file]: input })
-    assert.throws(() => expandApiDocs(input, file, local), (error: Error) => {
-      assert.deepEqual(error.message.split('\n'), [
-        'docs/cordis/reference/bad.md:1: unknown API entry "cordis:Nope" in "api:cordis:Nope"',
-        'docs/cordis/reference/bad.md:4: API entry "cordis:Context#use" is already documented on line 2 of this page',
-        'docs/cordis/reference/bad.md:6: unknown API entry "cordis:A cordis:B" (a directive selects exactly one entry)',
-        'docs/cordis/reference/bad.md:8: in the documentation of "cordis:Context#on": unknown API entry "cordis:Context#off" in "api:cordis:Context#off"',
-      ])
-      return true
-    })
+    const { text, errors } = expandApiDocs(input, file, local)
+    assert.deepEqual(formatErrors(file, errors).split('\n'), [
+      'docs/cordis/reference/bad.md:1: unknown API entry "cordis:Nope" in "api:cordis:Nope"',
+      'docs/cordis/reference/bad.md:1: unknown API entry "cordis:Nope" in "api:cordis:Nope"',
+      'docs/cordis/reference/bad.md:6: API entry "cordis:Context#use" is already documented on line 3 of this page',
+      'docs/cordis/reference/bad.md:10: unknown API entry "cordis:Fiber#settled"',
+      'docs/cordis/reference/bad.md:14: in the documentation of "cordis:Context#on": unknown API entry "cordis:Context#off" in "api:cordis:Context#off"',
+    ])
+    assert.equal(text, [
+      '[x](#cordis-nope) [`cordis:Nope`](<#cordis-nope>)',
+      '',
+      '### ctx.use() {#cordis-context-use}',
+      '',
+      'Use it; see [on](#cordis-context-on).',
+      '',
+      'Repeated.',
+      '',
+      '### fiber.settled {#cordis-fiber-settled}',
+      '',
+      'Body.',
+      '',
+      '### ctx.on() {#cordis-context-on}',
+      '',
+      '**See also**',
+      '',
+      '- [`Context.off`](#cordis-context-off)',
+    ].join('\n'))
   })
 })
 
@@ -220,7 +244,8 @@ describe('members', () => {
   })
 
   test('a flat directive groups the members of a declaration under headings of the page', () => {
-    const text = expandApiDocs(pages['cordis/reference/fiber.md'], 'cordis/reference/fiber.md', ctx)
+    const { text, errors } = expandApiDocs(pages['cordis/reference/fiber.md'], 'cordis/reference/fiber.md', ctx)
+    assert.deepEqual(errors, [])
     const headings = text.split('\n').filter(line => line.startsWith('#') || line === 'A fiber.' || line === 'Note.')
     assert.deepEqual(headings, [
       '# Fiber',
@@ -253,5 +278,8 @@ describe('createApiDocs', () => {
     assert.throws(run, /before the catalogs are loaded/)
     assert.deepEqual(api.load(['cordis/reference/context.md', 'site/index.md']), [])
     assert.equal(run(), '[use](doc:cordis/reference/context.md#cordis-context-use)')
+    // Without a dev server, invalid content is an error.
+    assert.throws(() => api.transform.transform('::: api cordis:Nope\n:::', { file: 'site/index.md', target: 'html' }),
+      /^Error: docs\/site\/index\.md:1: unknown API entry "cordis:Nope"$/)
   })
 })
