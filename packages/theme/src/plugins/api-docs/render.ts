@@ -250,8 +250,53 @@ function docText(level: number) {
 }
 
 /** A list item of a labeled value: `label: \`type\` text`, omitting the absent parts. */
-function typeItem(label: string, type: string | undefined, text: string | undefined) {
-  return listItem([label, type && inlineCode(type), text].filter(Boolean).join(' '))
+function typeItem(label: string, code: string | undefined, text: string | undefined) {
+  return listItem([label, code, text].filter(Boolean).join(' '))
+}
+
+/** Formats a type of an entry as inline code (see {@link typeFormatter}). */
+export type TypeFormatter = (type: string) => string
+
+/** Whether a name in a type is a member name or a parameter name, which is followed by `:` or `?:`. */
+function isMemberName(type: string, start: number, end: number) {
+  const before = type.slice(0, start).trimEnd()
+  return /^\??\s*:/.test(type.slice(end).trimStart()) && (!before || /[{;,(]$|(?:^|[^\w$])(?:readonly|\.\.\.)$/.test(before))
+}
+
+/**
+ * The formatter of the types of an entry. A type is inline code; when it names entries that
+ * the documentation places (`linkable`), it becomes `<span class="api-type" v-pre>`, styled as
+ * inline code, in which these names are links, such as `Fiber<Instance<P>>` with links on
+ * `Fiber` and `Instance`. The linked names are:
+ * - the names that the catalog maps to entries in {@link DocsEntry.references}, outside string
+ *   literals and except member and parameter names;
+ * - of a dotted name, the longest prefix that is mapped, such as `Http` in `Http.x`.
+ *
+ * Markdown is parsed within the inline HTML element, so its text is escaped, and `v-pre`
+ * prevents Vue from interpolating it. The element is not `<code>`, whose content the link
+ * stages treat as code and leave unresolved.
+ */
+export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolean = () => false): TypeFormatter {
+  const references = entry.references ?? {}
+  return (type) => {
+    let html = '', linked = false, last = 0
+    const pattern = /(["'`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g
+    for (const match of type.matchAll(pattern)) {
+      if (match[1]) continue
+      const start = match.index, parts = match[0].split('.')
+      if (isMemberName(type, start, start + match[0].length)) continue
+      for (let length = parts.length; length > 0; length--) {
+        const name = parts.slice(0, length).join('.')
+        const id = Object.hasOwn(references, name) ? references[name] : undefined
+        if (!id || !linkable(id)) continue
+        html += escapeText(type.slice(last, start)) + `[${escapeText(name)}](<api:${id}>)`
+        last = start + name.length
+        linked = true
+        break
+      }
+    }
+    return linked ? `<span class="api-type" v-pre>${html}${escapeText(type.slice(last))}</span>` : inlineCode(type)
+  }
 }
 
 /**
@@ -259,7 +304,7 @@ function typeItem(label: string, type: string | undefined, text: string | undefi
  * the documentation of each parameter. A documented parameter `a.b` is nested below the
  * parameter `a`. The documented parameters shown are removed from `docs`.
  */
-function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: string) => string) {
+function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: string) => string, format: TypeFormatter) {
   const item = (name: string, type: string | undefined, prefix: string): string => {
     const path = prefix + name
     const own = [...docs].find(doc => doc.name === path)
@@ -267,7 +312,7 @@ function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: str
     const children = [...docs]
       .filter(doc => doc.name.startsWith(path + '.') && !doc.name.slice(path.length + 1).includes('.'))
       .map(doc => item(doc.name.slice(path.length + 1), undefined, path + '.'))
-    const head = typeItem(`**${escapeText(name)}:**`, type, own && text(own.text))
+    const head = typeItem(`**${escapeText(name)}:**`, type && format(type), own && text(own.text))
     return children.length ? head + '\n' + children.map(child => child.replace(/^/gm, '  ')).join('\n') : head
   }
   return params.map(param => item(param.name, param.type, ''))
@@ -287,28 +332,29 @@ function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: str
  *
  * @param docs - the documented parameters not shown yet, of which the shown ones are removed
  * @param returns - the documentation of the return value to show
+ * @param format - the formatter of the types (see {@link typeFormatter})
  */
-export function renderShape(entry: DocsEntry, shape: Shape | undefined, level: number, docs = new Set<ApiDocParam>(), returns?: string) {
+export function renderShape(entry: DocsEntry, shape: Shape | undefined, level: number, docs = new Set<ApiDocParam>(), returns?: string, format = typeFormatter(entry)) {
   const text = docText(level)
-  const codes = (list: string[]) => list.map(inlineCode).join(', ')
+  const codes = (list: string[]) => list.map(format).join(', ')
   const items: string[] = []
   switch (shape?.kind) {
     case 'call': {
-      items.push(...renderParams(shape.params, docs, text))
+      items.push(...renderParams(shape.params, docs, text, format))
       const type = entry.kind === 'constructor' || (shape.returns === 'void' && !returns) ? undefined : shape.returns
-      if (type || returns) items.push(typeItem(`${LABELS.returns}:`, type, returns && text(returns)))
+      if (type || returns) items.push(typeItem(`${LABELS.returns}:`, type && format(type), returns && text(returns)))
       break
     }
     case 'value':
     case 'alias':
-      if (shape.type) items.push(typeItem(`${LABELS.type}:`, shape.type, undefined))
+      if (shape.type) items.push(typeItem(`${LABELS.type}:`, format(shape.type), undefined))
       break
     case 'declaration':
       if (shape.extends.length) items.push(listItem(`${LABELS.extends}: ${codes(shape.extends)}`))
       if (shape.implements.length) items.push(listItem(`${LABELS.implements}: ${codes(shape.implements)}`))
       break
     case 'enum':
-      if (!entry.members && shape.members.length) items.push(listItem(`${LABELS.members}: ${codes(shape.members)}`))
+      if (!entry.members && shape.members.length) items.push(listItem(`${LABELS.members}: ${shape.members.map(inlineCode).join(', ')}`))
       break
   }
   return items.join('\n')
@@ -355,7 +401,7 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
     const badge = member.stability === 'experimental' ? ' ' + BADGES.experimental : ''
     const doc = member.doc && [member.doc.summary, member.doc.remarks].filter(Boolean).map(value => text(value!)).join('\n\n')
     const anchor = `<span id="${entryAnchor(`${entry.id}.${member.name}`)}"></span>`
-    return typeItem(`${anchor}**${escapeText(member.name)}:**${badge}`, member.value, doc || undefined)
+    return typeItem(`${anchor}**${escapeText(member.name)}:**${badge}`, member.value && inlineCode(member.value), doc || undefined)
   })
   return items.join('\n')
 }
@@ -373,10 +419,14 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  *   the types of its signatures as code blocks.
  * - The members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
- * @param heading - whether the heading is rendered; a flat directive renders the declaration
- *   that is the subject of the page without it
+ * @param options.heading - whether the heading is rendered; a flat directive renders the
+ *   declaration that is the subject of the page without it
+ * @param options.linkable - whether an entry is placed in the documentation, so that the names
+ *   of types that refer to it are links (see {@link typeFormatter})
  */
-export function renderEntry(entry: DocsEntry, level: number, heading = true) {
+export function renderEntry(entry: DocsEntry, level: number, options: RenderOptions = {}) {
+  const { heading = true } = options
+  const format = typeFormatter(entry, options.linkable)
   const blocks = heading ? [renderHeading(entry, level)] : []
   const groups = signatureGroups(entry)
   const several = groups.reduce((count, group) => count + group.signatures.length, 0) > 1
@@ -387,7 +437,7 @@ export function renderEntry(entry: DocsEntry, level: number, heading = true) {
     const typed = shapes.every(shape => shape?.kind === 'call')
     const docs = new Set(typed ? group.doc?.params : [])
     const items = shapes.map((shape, index) => {
-      let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined)
+      let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format)
       if (index === shapes.length - 1 && docs.size) {
         const rest = [...docs].map(doc => typeItem(`**${escapeText(doc.name)}:**`, undefined, text(doc.text)))
         list = [list, ...rest].filter(Boolean).join('\n')
@@ -401,6 +451,11 @@ export function renderEntry(entry: DocsEntry, level: number, heading = true) {
     else if (members) blocks.push(members)
   }
   return blocks.join('\n\n')
+}
+
+export interface RenderOptions {
+  heading?: boolean
+  linkable?: (id: string) => boolean
 }
 
 /** The heading level of the entry of a directive (see {@link LEVELS}). */
@@ -417,12 +472,13 @@ export function entryLevel(entry: DocsEntry) {
  *   and `Instance Methods`, each omitted without members.
  *
  * @param members - the members in the order of the documentation
+ * @param linkable - see {@link renderEntry}
  */
-export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string) {
+export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string, linkable?: (id: string) => boolean) {
   flat &&= isDeclaration(entry)
   const level = entryLevel(entry)
-  const blocks = [renderEntry(entry, level, !flat), body]
-  const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member))
+  const blocks = [renderEntry(entry, level, { heading: !flat, linkable }), body]
+  const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member, { linkable }))
   if (!flat) {
     blocks.push(...render(members))
   } else {

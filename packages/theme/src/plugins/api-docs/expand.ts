@@ -1,6 +1,6 @@
 import { SRC_DIR } from '@cordisjs/docs-cli'
 import { parseDirectives } from './directives.ts'
-import { resolveApiLinks, type buildIndex, type LinkContext } from './links.ts'
+import { isPlaced, resolveApiLinks, type buildIndex, type LinkContext } from './links.ts'
 import { listedMembers } from './members.ts'
 import { LEVELS, renderDirective, renderMissing } from './render.ts'
 
@@ -55,7 +55,7 @@ export function expandApiDocs(source: string, file: string, ctx: LinkContext): {
         return placement?.owner === directive.id && placement.file === file && placement.line === line
       })
       // The body is resolved with the page, so that its links are not resolved again.
-      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body), file, ctx)
+      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body, id => isPlaced(id, ctx)), file, ctx)
       for (const error of result.errors) {
         errors.push({ line, message: `in the documentation of "${directive.id}": ${error.message}` })
       }

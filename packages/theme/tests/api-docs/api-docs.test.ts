@@ -264,6 +264,25 @@ describe('members', () => {
     assert.equal(links, '[`Fiber`](<#>) [`fiber.state`](<#m-fiber-state>)')
   })
 
+  test('names in types are linked to the placed entries that they refer to', () => {
+    const local = context([
+      entry('m:Fiber', { kind: 'class', signature: 'class Fiber' }),
+      entry('m:Fiber#ctx', { kind: 'property', signature: 'ctx: Context', references: { Context: 'm:Context' } }),
+      entry('m:Fiber#run', { signature: 'run(state: State): Other', references: { State: 'm:State', Other: 'm:Other' } }),
+      entry('m:Context', { kind: 'class', signature: 'class Context' }),
+      entry('m:State', { kind: 'enum', signature: 'enum State { A }' }),
+      entry('m:Other', { kind: 'class', signature: 'class Other' }),
+    ], {
+      'cordis/reference/fiber.md': '::: api m:Fiber\n:::\n\n::: api m:State\n:::\n',
+      'cordis/reference/context.md': '::: api m:Context\n:::\n',
+    })
+    const { text, errors } = expandApiDocs('::: api m:Fiber\n:::\n\n::: api m:State\n:::\n', 'cordis/reference/fiber.md', local)
+    assert.deepEqual(errors, [])
+    assert.match(text, /- type: <span class="api-type" v-pre>\[Context\]\(<doc:cordis\/reference\/context\.md#m-context>\)<\/span>/)
+    // `Other` is placed by no directive, so it is not a link.
+    assert.match(text, /- \*\*state:\*\* <span class="api-type" v-pre>\[State\]\(<#m-state>\)<\/span>\n- returns: `Other`/)
+  })
+
   test('a member of an enum is linked to its item in the members of the enum', () => {
     const { text, errors } = resolveApiLinks('[a](api:m:State.A) <api:m:State.A> [b](api:m:State.B)', 'cordis/reference/timer.md', ctx)
     assert.equal(text, '[a](#m-state.a) [`A`](<#m-state.a>) [b](#m-state.b)')

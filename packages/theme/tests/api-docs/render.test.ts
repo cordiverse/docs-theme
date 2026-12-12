@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { entryAnchor, findAnchorConflicts } from '../../src/plugins/api-docs/anchor.ts'
-import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups } from '../../src/plugins/api-docs/render.ts'
+import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups, typeFormatter } from '../../src/plugins/api-docs/render.ts'
 import type { DocsEntry } from '@cordisjs/docs-cli'
 
 function entry(id: string, fields: Partial<DocsEntry> = {}): DocsEntry {
@@ -119,6 +119,20 @@ describe('types', () => {
   test('void return values without documentation and return values of constructors are omitted', () => {
     assert.equal(renderEntry(entry('a:f', { kind: 'function', signature: 'function f(a: A): void' }), 2), '## f(<span class="ignore-header">a</span>) {#a-f}\n\n- **a:** `A`')
     assert.equal(renderEntry(entry('a:C#constructor', { kind: 'constructor', signature: 'constructor(): C' }), 2), '## new C() {#a-c-constructor}')
+  })
+
+  test('names of types that refer to placed entries are links', () => {
+    const references = { Fiber: 'a:Fiber', Instance: 'a:Instance', Http: 'a:Http', Hidden: 'a:Hidden' }
+    const format = typeFormatter(entry('a:f', { references }), id => id !== 'a:Hidden')
+    assert.equal(format('Fiber<Instance<P>> | undefined'),
+      '<span class="api-type" v-pre>[Fiber](<api:a:Fiber>)\\<[Instance](<api:a:Instance>)\\<P\\>\\> \\| undefined</span>')
+    // The longest mapped prefix of a dotted name is linked.
+    assert.equal(format('Http.Config'), '<span class="api-type" v-pre>[Http](<api:a:Http>).Config</span>')
+    // String literals, member names and entries that are not placed are kept as code.
+    assert.equal(format("{ Fiber: 'Fiber'; readonly Instance?: 1 } | Hidden"), "`{ Fiber: 'Fiber'; readonly Instance?: 1 } | Hidden`")
+    assert.equal(format('T extends 1 ? Fiber : 2'), '<span class="api-type" v-pre>T extends 1 ? [Fiber](<api:a:Fiber>) : 2</span>')
+    // Without placed entries, a type is inline code.
+    assert.equal(typeFormatter(entry('a:f', { references }))('Fiber'), '`Fiber`')
   })
 
   test('expanded types follow the types of the signature as code blocks', () => {

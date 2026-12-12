@@ -95,6 +95,8 @@ export interface DocsEntry {
   hidden?: boolean
   /** Normalized signature; overloads occupy one line each. */
   signature: string
+  /** The names in {@link signature} that refer to entries or enum members, mapped to their identifiers. */
+  references?: Record<string, string>
   /** Public overloads in declaration order, present when the entry has several. */
   overloads?: ApiOverload[]
   /** The non-internal members of an enum, in declaration order. */

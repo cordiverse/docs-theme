@@ -88,6 +88,13 @@ export function enumOf(id: string, entries: Map<string, CatalogEntry>) {
   return item.entry.members?.some(member => member.name === name) ? item.entry : undefined
 }
 
+/** Whether an entry or enum member is placed in the documentation, so that `api:` links to it resolve. */
+export function isPlaced(id: string, ctx: LinkContext) {
+  if (ctx.entries.has(id)) return ctx.index.has(id)
+  const owner = enumOf(id, ctx.entries)
+  return !!owner && ctx.index.has(owner.id)
+}
+
 function lookup(href: string, ctx: LinkContext) {
   const id = href.slice(4)
   const known = (id: string) => ctx.entries.has(id) || !!enumOf(id, ctx.entries)
