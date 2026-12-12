@@ -153,6 +153,11 @@ a {
     margin: 2px 0;
   }
 
+  // The kind of a custom block is shown by its color, not by a title.
+  .custom-block-title {
+    display: none;
+  }
+
   > :first-child,
   > .custom-block-title + * {
     --cordis-heading-margin-top: 0px;
