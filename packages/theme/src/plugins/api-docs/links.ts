@@ -5,7 +5,7 @@ import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
 import { isDeclaration, listedMembers, ownerId } from './members.ts'
-import { displayName, inlineCode, type RenderContext, type renderEnumMembers } from './render.ts'
+import { displayName, groupAnchor, inlineCode, type RenderContext, type renderEnumMembers } from './render.ts'
 
 /** The location of the directive that documents an entry. */
 export interface Placement {
@@ -95,12 +95,26 @@ export function isPlaced(id: string, ctx: LinkContext) {
   return !!owner && ctx.index.has(owner.id)
 }
 
-/** The context of rendering the entries of the catalogs (see {@link RenderContext}). */
-export function renderContext(ctx: LinkContext): RenderContext {
+/**
+ * The context of rendering the entries of the catalogs (see {@link RenderContext}).
+ *
+ * @param file - the page of the rendered text, relative to `srcDir` in POSIX form, to which
+ *   links to the headings of signature groups are resolved
+ */
+export function renderContext(ctx: LinkContext, file?: string): RenderContext {
   return {
     linkable: id => isPlaced(id, ctx),
     instance: id => ctx.entries.get(id)?.entry.doc?.instance,
-    mixin: id => mixinsOf(ctx.entries).get(id)?.find(mixin => ctx.index.has(mixin)),
+    mixin: (id) => {
+      const mixin = mixinsOf(ctx.entries).get(id)?.find(mixin => ctx.index.has(mixin))
+      return mixin === undefined ? undefined : ctx.entries.get(mixin)!.entry
+    },
+    link: (id, index) => {
+      if (file === undefined) return
+      const result = resolveApiLink(`api:${id}`, file, ctx)
+      if ('error' in result) return
+      return index ? result.link.replace(/#.*$/, '') + '#' + groupAnchor(id, index) : result.link
+    },
   }
 }
 

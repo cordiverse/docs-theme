@@ -66,11 +66,17 @@ export interface RenderContext {
   /** The name of the instances of the class or interface with the id, declared by `@instance`, if any. */
   instance?: (id: string) => string | undefined
   /**
-   * The id of a placed mixin of the entry with the id, if any: a member declared in a module
-   * augmentation that is expanded from the entry, such as `cordis:Context#timeout` for
+   * A placed mixin of the entry with the id, if any: a member declared in a module augmentation
+   * that is expanded from the entry, such as `cordis:Context#timeout` for
    * `@cordisjs/timer:TimerService#timeout` (see {@link renderEntry}).
    */
-  mixin?: (id: string) => string | undefined
+  mixin?: (id: string) => DocsEntry | undefined
+  /**
+   * The resolved link to the heading of a signature group of a placed entry (see
+   * {@link groupAnchor}), if the entry is placed. Without it, a link to a group is an `api:`
+   * link to the entry.
+   */
+  link?: (id: string, index: number) => string | undefined
 }
 
 /**
@@ -479,16 +485,40 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
- * shows, renders only its heading and `see:` with a link to the mixin.
+ * shows, renders only its headings, each followed by `see:` with a link to the mixin (see
+ * {@link renderMixin}).
  */
 export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
   const mixin = ctx.mixin?.(entry.id)
-  if (mixin) return [renderHeading(entry, level, ctx), listItem(`${LABELS.mixin}: ${autolink(mixin)}`)].join('\n\n')
+  if (mixin) return renderMixin(entry, mixin, level, ctx)
   const groups = signatureGroups(entry)
   if (groups.length < 2) return [renderHeading(entry, level, ctx), ...renderGroup(entry, groups[0], level, ctx)].join('\n\n')
   return groups.map((group, index) => {
     const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index })
     return [heading, ...renderGroup(entry, group, level, ctx)].join('\n\n')
+  }).join('\n\n')
+}
+
+/**
+ * Renders an entry with a placed mixin, which shows its documentation, as its heading followed
+ * by `see:` with a link to the mixin, such as `- see: [\`ctx.timeout()\`](...)`. When the entry
+ * and the mixin have the same number of signature groups, which an entry expanded by `Pick`
+ * has, each group of the entry has a heading of its own, followed by a link to the heading of
+ * the corresponding group of the mixin, labeled with its parameters, such as
+ * `ctx.timeout(delay)`.
+ */
+function renderMixin(entry: DocsEntry, mixin: DocsEntry, level: number, ctx: RenderContext) {
+  const groups = signatureGroups(entry)
+  const targets = signatureGroups(mixin)
+  if (groups.length < 2 || groups.length !== targets.length) {
+    return [renderHeading(entry, level, ctx), listItem(`${LABELS.mixin}: ${autolink(mixin.id)}`)].join('\n\n')
+  }
+  return groups.map((group, index) => {
+    const shape = parseSignature(mixin, targets[index].signatures[0])
+    const label = inlineCode(shape?.kind === 'call' ? callName(mixin, shape, ctx) : displayName(mixin, ctx))
+    const link = ctx.link?.(mixin.id, index) ?? `api:${mixin.id}`
+    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index })
+    return [heading, listItem(`${LABELS.mixin}: [${label}](<${link}>)`)].join('\n\n')
   }).join('\n\n')
 }
 

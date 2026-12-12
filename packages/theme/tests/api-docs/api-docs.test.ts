@@ -338,6 +338,27 @@ describe('mixins', () => {
     assert.match(text, /### ctx\.std\.timer \{#m-context-std_timer\}/)
   })
 
+  test('each signature group of an entry links to the corresponding group of its mixin', () => {
+    const overloads = [
+      { signature: 'wait(callback: () => void, delay: number): void', doc: { summary: 'Call.' } },
+      { signature: 'wait(delay: number): Promise<void>', doc: { summary: 'Resolve.' } },
+    ]
+    const signature = overloads.map(overload => overload.signature).join('\n')
+    const local = context([
+      ...entries.filter(item => item.id !== 'm:Timer#wait'),
+      entry('m:Timer#wait', { signature, overloads }),
+      entry('m:Context#wait', { signature, overloads, augmented: true, origin: 'm:Timer#wait' }),
+    ], { 'timer.md': '::: api m:Timer\n:::\n', 'context.md': '::: api m:Context#wait\n:::\n' })
+    const { text, errors } = expandApiDocs('::: api m:Timer\n:::\n', 'timer.md', local)
+    assert.deepEqual(errors, [])
+    assert.ok(text.includes([
+      '### timer.wait(callback, delay) {#m-timer-wait}',
+      '- see: [`ctx.wait(callback, delay)`](<doc:site/context.md#m-context-wait>)',
+      '### timer.wait(delay) {#m-timer-wait-1}',
+      '- see: [`ctx.wait(delay)`](<doc:site/context.md#m-context-wait-1>)',
+    ].join('\n\n')), text)
+  })
+
   test('an entry whose mixins are not placed is documented', () => {
     const page = '::: api m:Timer\n:::\n'
     const { text } = expandApiDocs(page, 'timer.md', context(entries, { 'timer.md': page }))
