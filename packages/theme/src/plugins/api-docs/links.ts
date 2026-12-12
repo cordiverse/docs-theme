@@ -4,8 +4,8 @@ import type { MountTable } from '@cordisjs/docs-cli'
 import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
-import { isDeclaration, listedMembers } from './members.ts'
-import { displayName, inlineCode } from './render.ts'
+import { isDeclaration, listedMembers, ownerId } from './members.ts'
+import { displayName, inlineCode, type renderEnumMembers } from './render.ts'
 
 /** The location of the directive that documents an entry. */
 export interface Placement {
@@ -68,12 +68,25 @@ export interface LinkError {
 
 const SCHEME = /^api:/i
 
+/**
+ * The enum entry that has a member with the id, such as `cordis:FiberState` for
+ * `cordis:FiberState.ACTIVE`, if any.
+ */
+export function enumOf(id: string, entries: Map<string, CatalogEntry>) {
+  const owner = ownerId(id)
+  const item = owner === undefined ? undefined : entries.get(owner)
+  if (item?.entry.kind !== 'enum') return
+  const name = id.slice(owner!.length + 1)
+  return item.entry.members?.some(member => member.name === name) ? item.entry : undefined
+}
+
 function lookup(href: string, ctx: LinkContext) {
   const id = href.slice(4)
-  if (ctx.entries.has(id)) return id
+  const known = (id: string) => ctx.entries.has(id) || !!enumOf(id, ctx.entries)
+  if (known(id)) return id
   try {
     const decoded = decodeURIComponent(id)
-    if (ctx.entries.has(decoded)) return decoded
+    if (known(decoded)) return decoded
   } catch {}
   return id
 }
@@ -83,14 +96,18 @@ function lookup(href: string, ctx: LinkContext) {
  * - `#<anchor>` when the directive is on the same page;
  * - `doc:<source-id>/<path>#<anchor>` otherwise, which the `doc:` link transform expands.
  *
- * The link to the declaration of a flat directive has no anchor (`#` on the same page).
+ * The link to the declaration of a flat directive has no anchor (`#` on the same page). A member
+ * of an enum, such as `cordis:FiberState.ACTIVE`, is linked to its item in the members of the
+ * enum (see {@link renderEnumMembers}).
  */
 export function resolveApiLink(href: string, file: string, ctx: LinkContext): { id: string; link: string } | { error: string } {
   const id = lookup(href, ctx)
-  if (!ctx.entries.has(id)) return { error: `unknown API entry "${id}" in "${href}"` }
-  const placement = ctx.index.get(id)
-  if (!placement) return { error: `API entry "${id}" in "${href}" is not documented by any "::: api" directive` }
-  const fragment = placement.anchor ? '#' + placement.anchor : ''
+  const owner = ctx.entries.has(id) ? undefined : enumOf(id, ctx.entries)
+  if (!ctx.entries.has(id) && !owner) return { error: `unknown API entry "${id}" in "${href}"` }
+  const placement = ctx.index.get(owner?.id ?? id)
+  if (!placement) return { error: `API entry "${owner?.id ?? id}" in "${href}" is not documented by any "::: api" directive` }
+  const anchor = owner ? entryAnchor(id) : placement.anchor
+  const fragment = anchor ? '#' + anchor : ''
   if (placement.file === file) return { id, link: fragment || '#' }
   return { id, link: docLink(placement.file, ctx.mounts) + fragment }
 }
@@ -123,7 +140,8 @@ export function resolveApiLinks(text: string, file: string, ctx: LinkContext): {
     let link = destination.html ? escapeHtml(result.link) : result.link
     if (destination.automatic) {
       const item = ctx.entries.get(result.id)
-      const label = inlineCode(item ? displayName(item.entry) : result.id)
+      const member = !item && enumOf(result.id, ctx.entries)
+      const label = inlineCode(item ? displayName(item.entry) : member ? result.id.slice(result.id.indexOf(':') + 1) : result.id)
       link = `[${label}](<${link}>)`
     }
     edits.push({ start, end, text: link })

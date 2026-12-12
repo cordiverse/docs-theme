@@ -231,6 +231,7 @@ describe('members', () => {
     entry('m:Fiber.is', { signature: 'is(value: any): boolean' }),
     entry('m:Fiber.Options', { kind: 'interface', signature: 'interface Options' }),
     prop('m:Fiber.Options#timeout'),
+    entry('m:State', { kind: 'enum', signature: 'enum State { A }', members: [{ name: 'A', stability: 'stable' }] }),
     entry('m:Context', { kind: 'class', signature: 'class Context' }),
     entry('m:Context#emit', { signature: 'emit(): void' }),
     prop('m:Context#fiber'),
@@ -238,7 +239,7 @@ describe('members', () => {
   ]
   const pages = {
     'cordis/reference/fiber.md': '# Fiber\n\n::: api flat m:Fiber\nNote.\n:::\n\n::: api m:Context\n:::\n',
-    'cordis/reference/timer.md': '::: api m:Context#timer\n:::\n',
+    'cordis/reference/timer.md': '::: api m:Context#timer\n:::\n\n::: api m:State\n:::\n',
   }
   const ctx = context(entries, pages)
 
@@ -247,6 +248,7 @@ describe('members', () => {
       'm:Fiber': '',
       'm:Context': 'm-context',
       'm:Context#timer': 'm-context-timer',
+      'm:State': 'm-state',
       'm:Fiber#constructor': 'm:Fiber',
       'm:Fiber.is': 'm:Fiber',
       'm:Fiber#Ctx': 'm:Fiber',
@@ -257,6 +259,12 @@ describe('members', () => {
     })
     const links = resolveApiLinks('<api:m:Fiber> <api:m:Fiber#state>', 'cordis/reference/fiber.md', ctx).text
     assert.equal(links, '[`Fiber`](<#>) [`fiber.state`](<#m-fiber-state>)')
+  })
+
+  test('a member of an enum is linked to its item in the members of the enum', () => {
+    const { text, errors } = resolveApiLinks('[a](api:m:State.A) <api:m:State.A> [b](api:m:State.B)', 'cordis/reference/timer.md', ctx)
+    assert.equal(text, '[a](#m-state.a) [`State.A`](<#m-state.a>) [b](#m-state.b)')
+    assert.deepEqual(errors.map(error => error.message), ['unknown API entry "m:State.B" in "api:m:State.B"'])
   })
 
   test('a flat directive groups the members of a declaration under headings of the page', () => {

@@ -137,7 +137,11 @@ describe('types', () => {
     assert.equal(renderEntry(e, 2), [
       '## Enum: E {#a-e}',
       'An enum.',
-      "- **A:** First\n  line.\n- **B:** <Badge type=\"warning\" text=\"experimental\" /> `'b'`\n- **D:**",
+      [
+        '- <span id="a-e.a"></span>**A:** First\n  line.',
+        `- <span id="a-e.b"></span>**B:** <Badge type="warning" text="experimental" /> \`'b'\``,
+        '- <span id="a-e.d"></span>**D:**',
+      ].join('\n'),
       '**See also**',
       '- x',
     ].join('\n\n'))
