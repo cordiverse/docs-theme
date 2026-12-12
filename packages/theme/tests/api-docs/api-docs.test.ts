@@ -240,6 +240,7 @@ describe('members', () => {
     entry('m:Context#emit', { signature: 'emit(): void' }),
     prop('m:Context#fiber'),
     prop('m:Context#timer'),
+    prop('m:Context#sleep', { augmented: true }),
   ]
   const pages = {
     'cordis/reference/fiber.md': '# Fiber\n\n::: api flat m:Fiber\nNote.\n:::\n\n::: api m:Context\n:::\n',
@@ -247,7 +248,7 @@ describe('members', () => {
   }
   const ctx = context(entries, pages)
 
-  test('a declaration lists the values among its members that no directive selects, except deprecated and hidden ones', () => {
+  test('a declaration lists the values among its members that no directive selects, except deprecated, hidden and augmented ones', () => {
     assert.deepEqual(Object.fromEntries([...ctx.index].map(([id, placement]) => [id, placement.owner ?? placement.anchor])), {
       'm:Fiber': '',
       'm:Context': 'm-context',

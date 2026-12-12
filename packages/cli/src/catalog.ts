@@ -95,6 +95,11 @@ export interface DocsEntry {
   deprecated?: boolean
   /** Whether the entry is tagged `@hidden`, which omits it from the members listed by its container. */
   hidden?: boolean
+  /**
+   * Whether the member is declared in a module augmentation (`declare module`), such as
+   * `Context#fiber` declared in `fiber.ts`, which omits it from the members listed by its container.
+   */
+  augmented?: boolean
   /** Normalized signature; overloads occupy one line each. */
   signature: string
   /** The names in {@link signature} that refer to entries or enum members, mapped to their identifiers. */
