@@ -1,7 +1,7 @@
 {
   "name": "@cordisjs/docs-theme",
   "description": "VitePress integration and theme of Cordis documentation sites",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
