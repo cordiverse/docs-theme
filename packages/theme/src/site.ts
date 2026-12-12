@@ -116,7 +116,7 @@ export function defineSite(root: string) {
       plugins: [
         themeOverride(),
         layoutConfig(root, layout),
-        openInVSCode(srcDir),
+        openInVSCode(srcDir, sources),
         // Loads the API catalogs and the directive index, which the page graph's parsing uses.
         apiDocs.plugin(),
         pageGraph.plugin(),

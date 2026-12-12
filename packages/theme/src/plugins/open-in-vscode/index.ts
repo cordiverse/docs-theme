@@ -3,6 +3,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { dirname, posix, relative, resolve, sep } from 'node:path'
 import type { Plugin } from 'vitepress'
+import type { Source } from '@cordisjs/docs-cli'
 import { OPEN_IN_VSCODE_ENDPOINT } from './endpoint.ts'
 
 /**
@@ -61,16 +62,48 @@ export function resolvePageFile(srcDir: string, file: string): string | undefine
   }
 }
 
+/** A GitHub URL of a file at a commit, with an optional line: `https://github.com/<repo>/blob/<commit>/<path>#L<line>`. */
+const GITHUB_BLOB = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/blob\/[^/]+\/([^#?]+)(?:#L(\d+))?/
+
 /**
- * Adds an endpoint that opens the source file of a page in the VSCode window that runs the dev
- * server, and defines `__VSCODE_TERMINAL__` for the client, whose Edit link calls it.
+ * Resolves the GitHub URL of a line of a source file to its location in the local checkout of
+ * a source of the same repository: the real path of the file followed by `:<line>`, the form of
+ * `code --goto`. The root of a checkout is the content directory of its source (`dir`) without
+ * the path of the content directory in the repository (`path`). Returns `undefined` for another
+ * URL, a repository without a checkout, or a file outside the checkout or absent from it.
+ */
+export function resolveSourceFile(sources: Pick<Source, 'repo' | 'path' | 'dir'>[], url: string): string | undefined {
+  const match = url.match(GITHUB_BLOB)
+  if (!match) return
+  const [, repo, encoded, line] = match
+  let path: string
+  try {
+    path = decodeURIComponent(encoded)
+  } catch {
+    return
+  }
+  for (const source of sources) {
+    if (source.repo !== repo || !existsSync(source.dir)) continue
+    const up = source.path.split('/').filter(segment => segment && segment !== '.').map(() => '..')
+    const root = resolve(realpathSync(source.dir), ...up)
+    const file = resolve(root, path)
+    const inside = relative(root, file)
+    if (!inside || inside.startsWith('..') || posix.isAbsolute(inside.split(sep).join('/')) || !existsSync(file)) continue
+    return line ? `${realpathSync(file)}:${line}` : realpathSync(file)
+  }
+}
+
+/**
+ * Adds an endpoint that opens the source file of a page, or the local file of a GitHub source
+ * link (see {@link resolveSourceFile}), in the VSCode window that runs the dev server, and
+ * defines `__VSCODE_TERMINAL__` for the client, whose Edit link and API source links call it.
  *
  * The endpoint exists only in development, and only when the dev server runs in an integrated
  * terminal of VSCode: `code` then receives the environment of that terminal, whose
  * `VSCODE_IPC_HOOK_CLI` selects the window. Production builds define `__VSCODE_TERMINAL__` as
  * `false`.
  */
-export function openInVSCode(srcDir: string): Plugin {
+export function openInVSCode(srcDir: string, sources: Source[] = []): Plugin {
   return {
     name: 'cordis:open-in-vscode',
     config(_config, { command }) {
@@ -93,16 +126,22 @@ export function openInVSCode(srcDir: string): Plugin {
           res.end(JSON.stringify({ message }))
         }
 
-        let file: unknown
+        let body: { file?: unknown; url?: unknown }
         try {
-          file = JSON.parse(await readBody(req)).file
+          body = JSON.parse(await readBody(req))
         } catch {
           return fail(400, 'invalid JSON body')
         }
-        if (typeof file !== 'string') return fail(400, 'file is required')
-
-        const source = resolvePageFile(srcDir, file)
-        if (!source) return fail(404, `no such page: ${file}`)
+        let source: string | undefined
+        if (typeof body.url === 'string') {
+          source = resolveSourceFile(sources, body.url)
+          if (!source) return fail(404, `no local file for ${body.url}`)
+        } else if (typeof body.file === 'string') {
+          source = resolvePageFile(srcDir, body.file)
+          if (!source) return fail(404, `no such page: ${body.file}`)
+        } else {
+          return fail(400, 'file or url is required')
+        }
 
         // The environment is inherited, so `code` opens the file in the window of this terminal.
         const child = spawn(resolveCodeBin(), ['--goto', source], {

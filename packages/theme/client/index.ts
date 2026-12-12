@@ -8,6 +8,8 @@ import Layout from './components/layout.vue'
 import PageMenu from './components/page-menu.vue'
 // Applies dev updates of the sidebar and navigation; inert in production builds.
 import './composables/site-data-hmr.ts'
+// In an integrated terminal of VSCode, opens the source links of API entries locally.
+import './composables/open-in-vscode.ts'
 import './styles/layout.scss'
 import './styles/navbar.scss'
 import './styles/aside.scss'

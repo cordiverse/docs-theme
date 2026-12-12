@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useData, withBase } from 'vitepress'
-import { OPEN_IN_VSCODE_ENDPOINT } from '../../src/plugins/open-in-vscode/endpoint.ts'
+import { useData } from 'vitepress'
+import { openInVSCode } from '../composables/open-in-vscode.ts'
 
 const { page } = useData()
 
@@ -26,17 +26,8 @@ const links = computed(() => {
   return links
 })
 
-async function openInVSCode() {
-  try {
-    const response = await fetch(withBase(OPEN_IN_VSCODE_ENDPOINT), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ file: page.value.filePath }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-  } catch (error) {
-    console.error('Failed to open the page in VSCode:', error)
-  }
+function openPage() {
+  openInVSCode({ file: page.value.filePath })
 }
 </script>
 
@@ -51,7 +42,7 @@ async function openInVSCode() {
     <span v-if="inVSCodeTerminal" class="toolbar-item">[<a
       class="toolbar-link"
       href="#"
-      @click.prevent="openInVSCode"
+      @click.prevent="openPage"
     >Edit</a>]</span>
   </div>
 </template>
