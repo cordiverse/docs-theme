@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { findAnchorConflicts } from './anchor.ts'
-import type { DocsCatalog, DocsEntry } from '@cordisjs/docs-cli'
+import { parseCatalog, type DocsCatalog, type DocsEntry } from '@cordisjs/docs-cli'
 
 /** Path of a source's catalog relative to its content directory. */
 export const CATALOG_PATH = '.release/api-catalog.json'
@@ -33,10 +33,7 @@ function readCatalog(file: string): DocsCatalog | undefined {
     if (error?.code === 'ENOENT') return
     throw error
   }
-  const value = JSON.parse(text)
-  if (value?.schema_version !== 1) throw new Error(`unsupported schema_version ${JSON.stringify(value?.schema_version)}, expected 1`)
-  if (typeof value.entries !== 'object' || !value.entries) throw new Error('"entries" must be an object')
-  return value
+  return parseCatalog(JSON.parse(text))
 }
 
 /**

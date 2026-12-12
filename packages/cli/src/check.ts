@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { CATALOG_PATH, type DocsCatalog, type DocsEntry } from './catalog.ts'
+import { CATALOG_PATH, parseCatalog, type DocsEntry } from './catalog.ts'
 import { readDocsConfig } from './config.ts'
 import type { Source } from './sources.ts'
 import { TWOSLASH_PATH, TWOSLASH_SCHEMA_VERSION } from './twoslash/hash.ts'
@@ -41,9 +41,11 @@ export interface CheckResult {
 
 function readCatalog(file: string): DocsEntry[] {
   if (!existsSync(file)) return []
-  const catalog: DocsCatalog = JSON.parse(readFileSync(file, 'utf8'))
-  if (catalog?.schema_version !== 1) throw new Error(`${file}: unsupported schema_version ${JSON.stringify(catalog?.schema_version)}, expected 1`)
-  return Object.values(catalog.entries)
+  try {
+    return Object.values(parseCatalog(JSON.parse(readFileSync(file, 'utf8'))).entries)
+  } catch (error) {
+    throw new Error(`${file}: ${error instanceof Error ? error.message : error}`)
+  }
 }
 
 /** Resolves the repository root and the content directory, normalized relative to the root (`.` for the root itself). */

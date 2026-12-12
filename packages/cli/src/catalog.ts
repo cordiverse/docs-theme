@@ -1,7 +1,8 @@
 // The documentation catalog format consumed by the site and the Twoslash generator.
-// Source: api-catalog/packages/core/src/types.ts (`DocsCatalog`, schema version 1).
+// Source: api-catalog/packages/core/src/types.ts (`DocsCatalog`, schema version 2).
 
-export type Stability = 'stable' | 'experimental' | 'deprecated' | 'internal'
+/** The stability of an entry, which is independent of its deprecation. */
+export type Stability = 'stable' | 'experimental' | 'internal'
 
 export type EventMode = 'emit' | 'parallel' | 'serial' | 'bail' | 'waterfall'
 
@@ -58,6 +59,8 @@ export interface ApiEnumMember {
   /** The initializer as written, such as `'host-module'`; absent for an implicit value. */
   value?: string
   stability: Exclude<Stability, 'internal'>
+  /** Whether the member or the enum is tagged with `@deprecated`. */
+  deprecated?: boolean
   /** Whether the member is tagged `@hidden`, which omits it from the documentation. */
   hidden?: boolean
   doc?: ApiDoc
@@ -77,6 +80,8 @@ export interface DocsEntry {
   line: number
   stability: Stability
   tag?: Exclude<Stability, 'stable'>
+  /** Whether the entry or one of its containers is tagged with `@deprecated`. */
+  deprecated?: boolean
   /** Whether the entry is tagged `@hidden`, which omits it from the members listed by its container. */
   hidden?: boolean
   /** Normalized signature; overloads occupy one line each. */
@@ -91,10 +96,32 @@ export interface DocsEntry {
 }
 
 export interface DocsCatalog {
-  schema_version: 1
+  schema_version: 2
   source_commit: string
   entries: Record<string, DocsEntry>
 }
 
 /** Path of the documentation catalog relative to a content directory. */
 export const CATALOG_PATH = '.release/api-catalog.json'
+
+/**
+ * Validates a parsed catalog and converts it to the current schema. A catalog of schema
+ * version 1 represents deprecation as the stability `deprecated`, which becomes the
+ * `deprecated` flag of an entry with the stability `stable`.
+ */
+export function parseCatalog(value: any): DocsCatalog {
+  const version = value?.schema_version
+  if (version !== 1 && version !== 2) throw new Error(`unsupported schema_version ${JSON.stringify(version)}, expected 1 or 2`)
+  if (typeof value.entries !== 'object' || !value.entries) throw new Error('"entries" must be an object')
+  if (version === 2) return value
+  const upgrade = <T extends { stability: string; tag?: string; deprecated?: boolean }>(item: T): T => {
+    if (item?.stability !== 'deprecated') return item
+    const { tag, ...rest } = item
+    return { ...rest, stability: 'stable', deprecated: true, ...(tag && tag !== 'deprecated' ? { tag } : {}) } as T
+  }
+  const entries: Record<string, DocsEntry> = {}
+  for (const [id, entry] of Object.entries<any>(value.entries)) {
+    entries[id] = entry && upgrade({ ...entry, ...(entry.members ? { members: entry.members.map(upgrade) } : {}) })
+  }
+  return { ...value, schema_version: 2, entries }
+}

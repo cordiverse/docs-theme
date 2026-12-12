@@ -76,7 +76,7 @@ export const version = 1
 
 /** The API catalog of `foo`, as written by `api-catalog build`. */
 const CATALOG = JSON.stringify({
-  schema_version: 1,
+  schema_version: 2,
   source_commit: '0',
   entries: {
     'foo:version': {

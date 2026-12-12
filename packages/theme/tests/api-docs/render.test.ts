@@ -67,8 +67,11 @@ describe('headings', () => {
   test('the heading shows the parameters, which the outline ignores, the stability badge and the anchor', () => {
     const effect = entry('cordis:Context#effect', { signature: 'effect<T>(execute: () => T, label?: string | undefined): T' })
     assert.equal(renderHeading(effect, 3), '### ctx.effect(<span class="ignore-header">execute, label?</span>) {#cordis-context-effect}')
-    const emit = entry('cordis:Context#emit', { signature: 'emit(name: string, ...args: any[]): void', stability: 'deprecated' })
+    const emit = entry('cordis:Context#emit', { signature: 'emit(name: string, ...args: any[]): void', deprecated: true })
     assert.equal(renderHeading(emit, 4), '#### ctx.emit(<span class="ignore-header">name, ...args</span>) <Badge type="danger" text="deprecated" /> {#cordis-context-emit}')
+    // Deprecation is independent of stability.
+    assert.equal(renderHeading({ ...emit, stability: 'experimental' }, 4),
+      '#### ctx.emit(<span class="ignore-header">name, ...args</span>) <Badge type="warning" text="experimental" /> <Badge type="danger" text="deprecated" /> {#cordis-context-emit}')
     assert.equal(renderHeading(entry('cordis:Fiber#dispose', { signature: 'dispose(): void' }), 2), '## fiber.dispose() {#cordis-fiber-dispose}')
     assert.equal(renderHeading(entry('cordis:Context#"std:cli"', { kind: 'property', signature: '"std:cli": Cli', stability: 'experimental' }), 2),
       '## ctx\\["std:cli"\\] <Badge type="warning" text="experimental" /> {#cordis-context-std_cli}')
@@ -126,7 +129,7 @@ describe('types', () => {
       members: [
         { name: 'A', stability: 'stable', doc: { summary: 'First\nline.' } },
         { name: 'B', value: "'b'", stability: 'experimental' },
-        { name: 'C', stability: 'deprecated' },
+        { name: 'C', stability: 'experimental', deprecated: true },
         { name: 'D', stability: 'stable' },
         { name: 'E', stability: 'stable', hidden: true },
       ],

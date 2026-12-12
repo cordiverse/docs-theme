@@ -34,7 +34,7 @@ function writeCatalog(id: string, entries: DocsEntry[] | string) {
   const dir = join(root, 'docs', id, '.release')
   mkdirSync(dir, { recursive: true })
   const text = typeof entries === 'string' ? entries : JSON.stringify({
-    schema_version: 1, source_commit: '0', entries: Object.fromEntries(entries.map(e => [e.id, e])),
+    schema_version: 2, source_commit: '0', entries: Object.fromEntries(entries.map(e => [e.id, e])),
   })
   writeFileSync(join(dir, 'api-catalog.json'), text)
 }
@@ -56,13 +56,29 @@ describe('catalogs', () => {
   })
 
   test('invalid catalogs are reported', () => {
-    writeCatalog('cordis', '{"schema_version": 2, "entries": {}}')
+    writeCatalog('cordis', '{"schema_version": 3, "entries": {}}')
     writeCatalog('webui', '{')
     const { entries, errors } = loadCatalogs(sources)
     assert.equal(entries.size, 0)
     assert.equal(errors.length, 2)
-    assert.match(errors[0], /cordis\/\.release\/api-catalog\.json: unsupported schema_version 2/)
+    assert.match(errors[0], /cordis\/\.release\/api-catalog\.json: unsupported schema_version 3/)
     assert.match(errors[1], /webui\/\.release\/api-catalog\.json: /)
+  })
+
+  test('catalogs of schema version 1 represent deprecation as a stability', () => {
+    const members = [{ name: 'A', stability: 'deprecated' }, { name: 'B', stability: 'experimental' }]
+    writeCatalog('cordis', JSON.stringify({
+      schema_version: 1, source_commit: '0', entries: {
+        'cordis:E': { ...entry('cordis:E', { kind: 'enum' }), stability: 'deprecated', tag: 'deprecated', members },
+      },
+    }))
+    writeCatalog('webui', [])
+    const { entries } = loadCatalogs(sources)
+    const { stability, tag, deprecated, members: upgraded } = entries.get('cordis:E')!.entry
+    assert.deepEqual({ stability, tag, deprecated, members: upgraded }, {
+      stability: 'stable', tag: undefined, deprecated: true,
+      members: [{ name: 'A', stability: 'stable', deprecated: true }, { name: 'B', stability: 'experimental' }],
+    })
   })
 })
 
@@ -209,7 +225,7 @@ describe('members', () => {
     entry('m:Fiber#constructor', { kind: 'constructor', signature: 'constructor(ctx: Context): Fiber' }),
     prop('m:Fiber#state'),
     entry('m:Fiber#dispose', { signature: 'dispose(): void' }),
-    prop('m:Fiber#await', { stability: 'deprecated' }),
+    prop('m:Fiber#await', { deprecated: true }),
     prop('m:Fiber#uid', { hidden: true }),
     prop('m:Fiber#Ctx'),
     entry('m:Fiber.is', { signature: 'is(value: any): boolean' }),

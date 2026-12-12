@@ -24,10 +24,15 @@ export const LABELS = {
   see: 'See also',
 }
 
-/** Badges appended to the heading, by stability. */
-export const BADGES: Partial<Record<DocsEntry['stability'], string>> = {
+/** Badges appended to the heading, by stability and deprecation. */
+export const BADGES = {
   experimental: '<Badge type="warning" text="experimental" />',
   deprecated: '<Badge type="danger" text="deprecated" />',
+}
+
+/** The badges of an entry or an enum member: `experimental`, then `deprecated`, each when it applies. */
+function badges(item: { stability: DocsEntry['stability']; deprecated?: boolean }) {
+  return [item.stability === 'experimental' && BADGES.experimental, item.deprecated && BADGES.deprecated].filter(Boolean).join(' ')
 }
 
 /** Prefixes of the headings of declarations, by kind. */
@@ -145,7 +150,7 @@ function escapeText(text: string) {
  *   outline omits, such as `ctx.effect(execute, label?)` shown as `ctx.effect()` in the outline.
  */
 export function renderHeading(entry: DocsEntry, level: number) {
-  const badge = BADGES[entry.stability]
+  const badge = badges(entry)
   const { name, called } = entryName(entry)
   const prefix = PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
@@ -345,7 +350,7 @@ export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
  */
 export function renderEnumMembers(entry: DocsEntry, level: number) {
   const text = docText(level)
-  const items = (entry.members ?? []).filter(member => member.stability !== 'deprecated' && !member.hidden).map(member => {
+  const items = (entry.members ?? []).filter(member => !member.deprecated && !member.hidden).map(member => {
     const badge = member.stability === 'experimental' ? ' ' + BADGES.experimental : ''
     const doc = member.doc && [member.doc.summary, member.doc.remarks].filter(Boolean).map(value => text(value!)).join('\n\n')
     return typeItem(`**${escapeText(member.name)}:**${badge}`, member.value, doc || undefined)
