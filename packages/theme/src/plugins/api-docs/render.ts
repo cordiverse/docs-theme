@@ -3,7 +3,7 @@
 import { escapeHtml } from '../doc-links/destinations.ts'
 import { entryAnchor, splitPath } from './anchor.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
-import { isCalled, isDeclaration, memberGroup, type listedMembers } from './members.ts'
+import { isCalled, isDeclaration, isEvent, memberGroup, type listedMembers } from './members.ts'
 import type { internalizeLinks } from './public.ts'
 import { parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
 import type { ApiDoc, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
@@ -20,6 +20,7 @@ export const LABELS = {
   static: 'Static Members',
   property: 'Instance Properties',
   method: 'Instance Methods',
+  event: 'Events',
   mode: 'Dispatch mode',
   example: 'Example',
   examples: 'Examples',
@@ -136,9 +137,15 @@ function pathName(id: string, ctx: RenderContext, constructor = false, rename?: 
   return rename ?? last.name
 }
 
-/** The name of an entry without parameters (see {@link pathName}), and whether the entry is called (see {@link isCalled}). */
+/**
+ * The name of an entry without parameters (see {@link pathName}), and whether the entry is
+ * called (see {@link isCalled}). An event is named as declared, without its owner, such as
+ * `update` and `"internal/fiber"`.
+ */
 function entryName(entry: DocsEntry, ctx: RenderContext) {
-  const name = pathName(entry.id, ctx, entry.kind === 'constructor', entry.doc?.rename)
+  const name = isEvent(entry)
+    ? splitPath(entry.path).at(-1)!.name
+    : pathName(entry.id, ctx, entry.kind === 'constructor', entry.doc?.rename)
   return { name, called: name.startsWith('new ') || isCalled(entry) }
 }
 
@@ -595,8 +602,8 @@ export function entryLevel(entry: DocsEntry) {
  * the members that the directive lists (see {@link listedMembers}):
  * - a directive renders the entry at its level (see {@link entryLevel}) and the members below it;
  * - a flat directive of a declaration renders only the members, under the headings `Static
- *   Members` (with the constructor), `Instance Properties` and `Instance Methods`, each omitted
- *   without members. The declaration is the subject of the page, which introduces it, so its
+ *   Members` (with the constructor), `Instance Properties`, `Instance Methods` and `Events`,
+ *   each omitted without members. The declaration is the subject of the page, which introduces it, so its
  *   heading, types and documentation are omitted.
  *
  * @param members - the members in the order of the documentation
@@ -613,6 +620,7 @@ export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: bo
       { label: LABELS.static, groups: ['constructor', 'static'] },
       { label: LABELS.property, groups: ['property'] },
       { label: LABELS.method, groups: ['method'] },
+      { label: LABELS.event, groups: ['event'] },
     ]
     for (const { label, groups } of sections) {
       const list = members.filter(member => groups.includes(memberGroup(member)))

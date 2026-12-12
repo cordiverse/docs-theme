@@ -247,7 +247,10 @@ describe('directive expansion', () => {
 describe('members', () => {
   const prop = (id: string, fields: Partial<DocsEntry> = {}) => entry(id, { kind: 'property', signature: `${id.split(/[#.]/).pop()}: number`, ...fields })
   const entries = [
-    entry('m:Fiber', { kind: 'class', signature: 'class Fiber', doc: { summary: 'A fiber.' } }),
+    entry('m:Fiber', { kind: 'class', signature: 'class Fiber', doc: { summary: 'A fiber.', events: ['m:Fiber.Events'] } }),
+    entry('m:Fiber.Events', { kind: 'interface', signature: 'interface Events' }),
+    entry('m:Fiber.Events#update', { event: true, signature: 'update(): void' }),
+    entry('m:Fiber.Events#gone', { event: true, hidden: true, signature: 'gone(): void' }),
     entry('m:Fiber#constructor', { kind: 'constructor', signature: 'constructor(ctx: Context): Fiber' }),
     prop('m:Fiber#state', { doc: { expands: [{ id: 'm:Fiber.Settled', code: 'type Settled = 1 | 2' }] } }),
     entry('m:Fiber#dispose', { signature: 'dispose(): void' }),
@@ -259,8 +262,11 @@ describe('members', () => {
     entry('m:Fiber.Settled', { kind: 'type', signature: 'type Settled = 1 | 2' }),
     prop('m:Fiber.Options#timeout'),
     entry('m:State', { kind: 'enum', signature: 'enum State { A }', members: [{ name: 'A', stability: 'stable' }] }),
-    entry('m:Context', { kind: 'class', signature: 'class Context', doc: { instance: 'ctx' } }),
+    entry('m:Context', { kind: 'class', signature: 'class Context', doc: { instance: 'ctx', events: ['m:Events'] } }),
     entry('m:Context#emit', { signature: 'emit(): void' }),
+    entry('m:Events', { kind: 'interface', signature: 'interface Events' }),
+    entry('m:Events#"a/b"', { event: true, signature: '"a/b"(): void' }),
+    entry('m:Events#"x/y"', { event: true, augmented: true, signature: '"x/y"(): void' }),
     prop('m:Context#fiber'),
     prop('m:Context#timer'),
     prop('m:Context#sleep', { augmented: true }),
@@ -285,6 +291,9 @@ describe('members', () => {
       'm:Fiber#state': 'm:Fiber',
       'm:Context#fiber': 'm:Context',
       'm:Context#emit': 'm:Context',
+      // The events of the event maps of a declaration are among its members.
+      'm:Fiber.Events#update': 'm:Fiber',
+      'm:Events#"a/b"': 'm:Context',
       // A type is linked to the entry that expands it.
       'm:Fiber.Settled': 'm-fiber-state',
     })
@@ -334,10 +343,13 @@ describe('members', () => {
       '### fiber.state {#m-fiber-state}',
       '## Instance Methods',
       '### fiber.dispose() {#m-fiber-dispose}',
-      // Without the flat mode, properties precede methods.
+      '## Events',
+      '### update() {#m-fiber.events-update}',
+      // Without the flat mode, properties precede methods, and methods precede events.
       '## Class: Context {#m-context}',
       '### ctx.fiber {#m-context-fiber}',
       '### ctx.emit() {#m-context-emit}',
+      '### "a/b"() {#m-events-a_b}',
     ])
   })
 })

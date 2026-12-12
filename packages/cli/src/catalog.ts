@@ -4,7 +4,7 @@
 /** The stability of an entry, which is independent of its deprecation. */
 export type Stability = 'stable' | 'experimental' | 'internal'
 
-export type EventMode = 'emit' | 'parallel' | 'serial' | 'bail' | 'waterfall'
+export type EventMode = 'emit' | 'emitAsync' | 'bail' | 'bailAsync' | 'cascade'
 
 export type ApiKind =
   | 'class'
@@ -50,6 +50,8 @@ export interface ApiDoc {
   rename?: string
   /** The declarations of the types referenced by the `@expand` tags, in source order. */
   expands?: ApiDocExpand[]
+  /** The ids of the event maps of a class or interface, whose members are its events (see {@link DocsEntry.event}). */
+  events?: string[]
   tags?: ApiDocTag[]
 }
 
@@ -117,6 +119,8 @@ export interface DocsEntry {
    * `Context#fiber` declared in `fiber.ts`, which omits it from the members listed by its container.
    */
   augmented?: boolean
+  /** Whether the entry is an event: a member of an event map, which is dispatched rather than called. */
+  event?: boolean
   /** The id of the member that an inherited member is expanded from, such as `@cordisjs/timer:TimerService#timeout` for `cordis:Context#timeout`. */
   origin?: string
   /** Normalized signature; overloads occupy one line each. */

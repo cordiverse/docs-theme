@@ -20,36 +20,38 @@ export function ownerId(id: string) {
   return id.slice(0, id.length - last.sep.length - last.name.length)
 }
 
-/** An event declared on an `Events` interface, which is dispatched rather than called. */
+/** An event: a member of an event map, which listeners receive when it is dispatched. */
 export function isEvent(entry: DocsEntry) {
-  return !!entry.doc?.mode || /(?:^|\.)Events#/.test(entry.path)
+  return !!entry.event
 }
 
 /**
  * Whether an entry is called: functions, methods, constructors, call signatures and members of
- * function types, except for events.
+ * function types, including events, whose listeners are called.
  */
 export function isCalled(entry: DocsEntry) {
-  return entry.kind === 'constructor' || (!isEvent(entry) && primaryShape(entry)?.kind === 'call')
+  return entry.kind === 'constructor' || primaryShape(entry)?.kind === 'call'
 }
 
 /**
  * Groups of members in the order of the documentation:
  * - `constructor`: the constructor and construct signatures;
  * - `static`: static members, such as `Service.init` and `Fiber.Settled`;
- * - `property`: instance members that are not called, including events;
- * - `method`: called instance members (see {@link isCalled}), call signatures first.
+ * - `property`: instance members that are not called;
+ * - `method`: called instance members (see {@link isCalled}), call signatures first;
+ * - `event`: events (see {@link isEvent}).
  */
-export type MemberGroup = 'constructor' | 'static' | 'property' | 'method'
+export type MemberGroup = 'constructor' | 'static' | 'property' | 'method' | 'event'
 
 export function memberGroup(entry: DocsEntry): MemberGroup {
   const last = splitPath(entry.path).at(-1)!
   if (entry.kind === 'constructor' || (last.sep === '#' && last.name === 'new()')) return 'constructor'
   if (last.sep === '.') return 'static'
+  if (isEvent(entry)) return 'event'
   return isCalled(entry) ? 'method' : 'property'
 }
 
-const GROUPS: MemberGroup[] = ['constructor', 'static', 'property', 'method']
+const GROUPS: MemberGroup[] = ['constructor', 'static', 'property', 'method', 'event']
 
 /** The key of a member within its group: call signatures first, then names in alphabetical order. */
 function sortKey(entry: DocsEntry) {
@@ -69,6 +71,9 @@ const cache = new WeakMap<Map<string, { entry: DocsEntry }>, Map<string, DocsEnt
  * - members declared in module augmentations are omitted, as the pages of the modules that
  *   declare them document them with their own directives.
  *
+ * The members of a declaration include the events of its event maps (`doc.events`), which are
+ * selected by the same rules.
+ *
  * The catalogs contain no internal or private members.
  */
 export function listedMembers(owner: DocsEntry, entries: Map<string, { entry: DocsEntry }>) {
@@ -82,7 +87,10 @@ export function listedMembers(owner: DocsEntry, entries: Map<string, { entry: Do
     }
     cache.set(entries, children)
   }
-  return (children.get(owner.id) ?? [])
+  const members = children
+  const maps = (owner.doc?.events ?? []).filter(id => id !== owner.id)
+  const events = maps.flatMap(id => members.get(id) ?? []).filter(isEvent)
+  return [...members.get(owner.id) ?? [], ...events]
     .filter(entry => !entry.hidden && !entry.augmented && !isDeclaration(entry) && entry.kind !== 'type')
     .map(entry => ({ entry, group: GROUPS.indexOf(memberGroup(entry)), key: sortKey(entry) }))
     .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
