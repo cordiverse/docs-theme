@@ -306,7 +306,7 @@ describe('overloads', () => {
     ].join('\n\n'))
   })
 
-  test('each group has a heading, which shows its parameters in the outline', () => {
+  test('each group has a heading, of which the outline shows the first', () => {
     const text = renderEntry(entry('a:X#f', {
       overloads: [
         { signature: 'f(a: A): void', doc: { summary: 'One.' } },
@@ -315,10 +315,10 @@ describe('overloads', () => {
       doc: { summary: 'One.' },
     }), 2)
     assert.equal(text, [
-      '## x.f(a) {#a-x-f}',
+      '## x.f(<span class="ignore-header">a</span>) {#a-x-f}',
       '- **a:** `A`',
       'One.',
-      '## x.f() {#a-x-f-1}',
+      '## x.f() {#a-x-f-1 .ignore-header}',
       '::: warning Deprecated\nOld.\n:::',
       'Two.',
     ].join('\n\n'))

@@ -206,9 +206,9 @@ export function headingAnchors(entry: DocsEntry) {
  * - The heading of a called entry shows the parameters of its first signature that is not
  *   hidden, which the outline omits, such as `ctx.effect(execute, label?)` shown as
  *   `ctx.effect()` in the outline.
- * - The heading of a signature group (`group`) shows the parameters of its first signature,
- *   also in the outline, which distinguishes the headings of the groups of an entry, and has
- *   the anchor of the group (see {@link groupAnchor}).
+ * - The heading of a signature group (`group`) shows the parameters of its first signature and
+ *   has the anchor of the group (see {@link groupAnchor}). The outline shows only the heading
+ *   of the first group: the others have the class `ignore-header`, which the outline omits.
  */
 export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading) {
   const badge = badges(entry)
@@ -219,10 +219,10 @@ export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContex
     const shape = group ? parseSignature(entry, group.signature) : primaryShape(entry)
     const params = shape?.kind === 'call' ? paramList(shape.params) : ''
     // The outline omits elements of the class `ignore-header` among the children of a heading.
-    title += !params ? '()' : group ? `(${escapeText(params)})` : `(<span class="ignore-header">${escapeText(params)}</span>)`
+    title += params ? `(<span class="ignore-header">${escapeText(params)}</span>)` : '()'
   }
-  const anchor = group ? groupAnchor(entry.id, group.index) : entryAnchor(entry.id)
-  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''} {#${anchor}}`
+  const attrs = group ? `#${groupAnchor(entry.id, group.index)}${group.index ? ' .ignore-header' : ''}` : `#${entryAnchor(entry.id)}`
+  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''} {${attrs}}`
 }
 
 /**

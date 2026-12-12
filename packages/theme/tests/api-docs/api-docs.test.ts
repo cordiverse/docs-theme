@@ -352,9 +352,9 @@ describe('mixins', () => {
     const { text, errors } = expandApiDocs('::: api m:Timer\n:::\n', 'timer.md', local)
     assert.deepEqual(errors, [])
     assert.ok(text.includes([
-      '### timer.wait(callback, delay) {#m-timer-wait}',
+      '### timer.wait(<span class="ignore-header">callback, delay</span>) {#m-timer-wait}',
       '- see: [`ctx.wait(callback, delay)`](<doc:site/context.md#m-context-wait>)',
-      '### timer.wait(delay) {#m-timer-wait-1}',
+      '### timer.wait(<span class="ignore-header">delay</span>) {#m-timer-wait-1 .ignore-header}',
       '- see: [`ctx.wait(delay)`](<doc:site/context.md#m-context-wait-1>)',
     ].join('\n\n')), text)
   })
