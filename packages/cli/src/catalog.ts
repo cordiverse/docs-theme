@@ -53,6 +53,16 @@ export interface ApiOverload {
   doc?: ApiDoc
 }
 
+export interface ApiEnumMember {
+  name: string
+  /** The initializer as written, such as `'host-module'`; absent for an implicit value. */
+  value?: string
+  stability: Exclude<Stability, 'internal'>
+  /** Whether the member is tagged `@hidden`, which omits it from the documentation. */
+  hidden?: boolean
+  doc?: ApiDoc
+}
+
 export interface DocsEntry {
   /** Identifier, such as `cordis:Context#use`. */
   id: string
@@ -67,10 +77,14 @@ export interface DocsEntry {
   line: number
   stability: Stability
   tag?: Exclude<Stability, 'stable'>
+  /** Whether the entry is tagged `@hidden`, which omits it from the members listed by its container. */
+  hidden?: boolean
   /** Normalized signature; overloads occupy one line each. */
   signature: string
   /** Public overloads in declaration order, present when the entry has several. */
   overloads?: ApiOverload[]
+  /** The non-internal members of an enum, in declaration order. */
+  members?: ApiEnumMember[]
   inherited?: boolean
   defaultOnly?: boolean
   doc?: ApiDoc
