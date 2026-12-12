@@ -5,7 +5,7 @@ import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
 import { isDeclaration, listedMembers, ownerId } from './members.ts'
-import { displayName, inlineCode, type renderEnumMembers } from './render.ts'
+import { displayName, inlineCode, type RenderContext, type renderEnumMembers } from './render.ts'
 
 /** The location of the directive that documents an entry. */
 export interface Placement {
@@ -95,6 +95,14 @@ export function isPlaced(id: string, ctx: LinkContext) {
   return !!owner && ctx.index.has(owner.id)
 }
 
+/** The context of rendering the entries of the catalogs (see {@link RenderContext}). */
+export function renderContext(ctx: LinkContext): RenderContext {
+  return {
+    linkable: id => isPlaced(id, ctx),
+    instance: id => ctx.entries.get(id)?.entry.doc?.instance,
+  }
+}
+
 function lookup(href: string, ctx: LinkContext) {
   const id = href.slice(4)
   const known = (id: string) => ctx.entries.has(id) || !!enumOf(id, ctx.entries)
@@ -158,7 +166,7 @@ export function resolveApiLinks(text: string, file: string, ctx: LinkContext): {
     if (destination.automatic) {
       const item = ctx.entries.get(result.id)
       const owner = !item && enumOf(result.id, ctx.entries)
-      const label = inlineCode(item ? displayName(item.entry) : owner ? result.id.slice(owner.id.length + 1) : result.id)
+      const label = inlineCode(item ? displayName(item.entry, renderContext(ctx)) : owner ? result.id.slice(owner.id.length + 1) : result.id)
       link = `[${label}](<${link}>)`
     }
     edits.push({ start, end, text: link })

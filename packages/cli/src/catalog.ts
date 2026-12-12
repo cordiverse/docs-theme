@@ -44,6 +44,8 @@ export interface ApiDoc {
   deprecated?: string
   examples?: string[]
   mode?: EventMode
+  /** The name of the instances of a class or interface, declared by `@instance`, such as `ctx` for `Context`. */
+  instance?: string
   /** The declarations of the types referenced by the `@expand` tags, in source order. */
   expands?: ApiDocExpand[]
   tags?: ApiDocTag[]

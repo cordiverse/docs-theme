@@ -20,6 +20,9 @@ function entry(id: string, fields: Partial<DocsEntry> = {}): DocsEntry {
   }
 }
 
+// The class whose instance members are named after `ctx` (`@instance ctx`).
+const Context = entry('cordis:Context', { kind: 'class', signature: 'class Context', doc: { instance: 'ctx' } })
+
 const root = mkdtempSync(join(tmpdir(), 'cordis-api-docs-'))
 after(() => rmSync(root, { recursive: true, force: true }))
 
@@ -97,7 +100,7 @@ describe('link index', () => {
 })
 
 describe('api: links', () => {
-  const ctx = context([entry('cordis:Context#use'), entry('cordis:Events#"a b/c"'), entry('cordis:Hidden')], {
+  const ctx = context([Context, entry('cordis:Context#use'), entry('cordis:Events#"a b/c"'), entry('cordis:Hidden')], {
     'cordis/reference/context.md': '::: api cordis:Context#use\n:::\n\n::: api cordis:Events#"a b/c"\n:::\n',
   })
 
@@ -146,7 +149,7 @@ describe('directive expansion', () => {
     'cordis/reference/context.md': '# Context\n\n::: api cordis:Context#use\nHand-written.\n:::\n\n::: api cordis:Context#on\n:::\n',
     'cordis/reference/events.md': '::: api cordis:Context#off\n:::\n',
   }
-  const ctx = context([use, on, off], pages)
+  const ctx = context([Context, use, on, off], pages)
 
   test('directives are replaced by the rendered entries and their bodies', () => {
     const file = 'cordis/reference/context.md'
@@ -187,7 +190,7 @@ describe('directive expansion', () => {
       '::: api cordis:Context#on',
       ':::',
     ].join('\n')
-    const local = context([use, on], { [file]: input })
+    const local = context([Context, use, on], { [file]: input })
     const { text, errors } = expandApiDocs(input, file, local)
     assert.deepEqual(formatErrors(file, errors).split('\n'), [
       'docs/cordis/reference/bad.md:1: unknown API entry "cordis:Nope" in "api:cordis:Nope"',
@@ -233,7 +236,7 @@ describe('members', () => {
     entry('m:Fiber.Settled', { kind: 'type', signature: 'type Settled = 1 | 2' }),
     prop('m:Fiber.Options#timeout'),
     entry('m:State', { kind: 'enum', signature: 'enum State { A }', members: [{ name: 'A', stability: 'stable' }] }),
-    entry('m:Context', { kind: 'class', signature: 'class Context' }),
+    entry('m:Context', { kind: 'class', signature: 'class Context', doc: { instance: 'ctx' } }),
     entry('m:Context#emit', { signature: 'emit(): void' }),
     prop('m:Context#fiber'),
     prop('m:Context#timer'),

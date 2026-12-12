@@ -1,6 +1,6 @@
 import { SRC_DIR } from '@cordisjs/docs-cli'
 import { parseDirectives } from './directives.ts'
-import { isPlaced, resolveApiLinks, type buildIndex, type LinkContext } from './links.ts'
+import { renderContext, resolveApiLinks, type buildIndex, type LinkContext } from './links.ts'
 import { listedMembers } from './members.ts'
 import { LEVELS, renderDirective, renderMissing } from './render.ts'
 
@@ -46,7 +46,7 @@ export function expandApiDocs(source: string, file: string, ctx: LinkContext): {
       const hint = /\s/.test(directive.id) ? ' (a directive selects exactly one entry)' : ''
       errors.push({ line, message: `unknown API entry "${directive.id}"${hint}` })
       const level = /[#.]/.test(directive.id.slice(directive.id.indexOf(':') + 1)) ? LEVELS.member : LEVELS.section
-      content = [renderMissing(directive.id, level), body].filter(Boolean).join('\n\n')
+      content = [renderMissing(directive.id, level, renderContext(ctx)), body].filter(Boolean).join('\n\n')
     } else if (first) {
       errors.push({ line, message: `API entry "${directive.id}" is already documented on line ${first} of this page` })
     } else {
@@ -55,7 +55,7 @@ export function expandApiDocs(source: string, file: string, ctx: LinkContext): {
         return placement?.owner === directive.id && placement.file === file && placement.line === line
       })
       // The body is resolved with the page, so that its links are not resolved again.
-      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body, id => isPlaced(id, ctx)), file, ctx)
+      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body, renderContext(ctx)), file, ctx)
       for (const error of result.errors) {
         errors.push({ line, message: `in the documentation of "${directive.id}": ${error.message}` })
       }

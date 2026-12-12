@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { entryAnchor, findAnchorConflicts } from '../../src/plugins/api-docs/anchor.ts'
-import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups, typeFormatter } from '../../src/plugins/api-docs/render.ts'
+import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups, typeFormatter, type RenderContext } from '../../src/plugins/api-docs/render.ts'
 import type { DocsEntry } from '@cordisjs/docs-cli'
 
 function entry(id: string, fields: Partial<DocsEntry> = {}): DocsEntry {
@@ -41,10 +41,14 @@ describe('anchors', () => {
 })
 
 describe('headings', () => {
+  // `cordis:Context` declares the instance name `ctx` by `@instance`.
+  const ctx: RenderContext = { instance: id => id === 'cordis:Context' ? 'ctx' : undefined }
+
   test('instance members follow the instance name, and static members the owner path', () => {
-    const name = (id: string, fields: Partial<DocsEntry> = {}) => displayName(entry(id, { kind: 'property', signature: 'x: number', ...fields }))
+    const name = (id: string, fields: Partial<DocsEntry> = {}) => displayName(entry(id, { kind: 'property', signature: 'x: number', ...fields }), ctx)
     assert.equal(name('cordis:Fiber#ctx'), 'fiber.ctx')
     assert.equal(name('cordis:Context#root'), 'ctx.root')
+    assert.equal(name('a:Context#root'), 'context.root')
     assert.equal(name('a:HTTPServer#port'), 'httpServer.port')
     assert.equal(name('a:Http.ResponseTypes#"event-stream"'), 'responseTypes["event-stream"]')
     assert.equal(name('cordis:Context#[Spec.key]'), 'ctx[Spec.key]')
@@ -54,7 +58,7 @@ describe('headings', () => {
   })
 
   test('called entries are followed by parentheses', () => {
-    assert.equal(displayName(entry('cordis:Context#use', { signature: 'use(plugin: P, ...args: A): Fiber' })), 'ctx.use()')
+    assert.equal(displayName(entry('cordis:Context#use', { signature: 'use(plugin: P, ...args: A): Fiber' }), ctx), 'ctx.use()')
     assert.equal(displayName(entry('a:start', { kind: 'function', signature: 'function start(config: Config): void' })), 'start()')
     assert.equal(displayName(entry('a:Cli#constructor', { kind: 'constructor', signature: 'constructor(ctx: Context): Cli' })), 'new Cli()')
     assert.equal(displayName(entry('a:Http#()', { kind: 'signature', signature: '(url: string): Promise<Response>;' })), 'http()')
@@ -66,14 +70,14 @@ describe('headings', () => {
 
   test('the heading shows the parameters, which the outline ignores, the stability badge and the anchor', () => {
     const effect = entry('cordis:Context#effect', { signature: 'effect<T>(execute: () => T, label?: string | undefined): T' })
-    assert.equal(renderHeading(effect, 3), '### ctx.effect(<span class="ignore-header">execute, label?</span>) {#cordis-context-effect}')
+    assert.equal(renderHeading(effect, 3, ctx), '### ctx.effect(<span class="ignore-header">execute, label?</span>) {#cordis-context-effect}')
     const emit = entry('cordis:Context#emit', { signature: 'emit(name: string, ...args: any[]): void', deprecated: true })
-    assert.equal(renderHeading(emit, 4), '#### ctx.emit(<span class="ignore-header">name, ...args</span>) <Badge type="danger" text="deprecated" /> {#cordis-context-emit}')
+    assert.equal(renderHeading(emit, 4, ctx), '#### ctx.emit(<span class="ignore-header">name, ...args</span>) <Badge type="danger" text="deprecated" /> {#cordis-context-emit}')
     // Deprecation is independent of stability.
-    assert.equal(renderHeading({ ...emit, stability: 'experimental' }, 4),
+    assert.equal(renderHeading({ ...emit, stability: 'experimental' }, 4, ctx),
       '#### ctx.emit(<span class="ignore-header">name, ...args</span>) <Badge type="warning" text="experimental" /> <Badge type="danger" text="deprecated" /> {#cordis-context-emit}')
     assert.equal(renderHeading(entry('cordis:Fiber#dispose', { signature: 'dispose(): void' }), 2), '## fiber.dispose() {#cordis-fiber-dispose}')
-    assert.equal(renderHeading(entry('cordis:Context#"std:cli"', { kind: 'property', signature: '"std:cli": Cli', stability: 'experimental' }), 2),
+    assert.equal(renderHeading(entry('cordis:Context#"std:cli"', { kind: 'property', signature: '"std:cli": Cli', stability: 'experimental' }), 2, ctx),
       '## ctx\\["std:cli"\\] <Badge type="warning" text="experimental" /> {#cordis-context-std_cli}')
   })
 })

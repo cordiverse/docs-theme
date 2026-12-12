@@ -55,17 +55,27 @@ export const LEVELS = { section: 2, member: 3 }
 /** Language of examples written without a code fence. */
 export const CODE_LANG = 'ts'
 
-/**
- * Names of the instances of classes and interfaces whose conventional name is not the class
- * name in camel case.
- */
-export const INSTANCE_NAMES: Record<string, string> = {
-  Context: 'ctx',
+/** The catalog data that rendering depends on beyond the rendered entry. */
+export interface RenderContext {
+  /**
+   * Whether an entry is placed in the documentation, so that the names of types that refer to
+   * it are links (see {@link typeFormatter}).
+   */
+  linkable?: (id: string) => boolean
+  /** The name of the instances of the class or interface with the id, declared by `@instance`, if any. */
+  instance?: (id: string) => string | undefined
 }
 
-/** The name of an instance of a class or interface, such as `fiber` for `Fiber`. */
-export function instanceName(owner: string) {
-  if (INSTANCE_NAMES[owner]) return INSTANCE_NAMES[owner]
+/**
+ * The name of an instance of a class or interface:
+ * - the name declared by `@instance`, such as `ctx` for `Context`;
+ * - otherwise the name of the declaration in camel case, such as `fiber` for `Fiber`.
+ */
+export function instanceName(id: string, ctx: RenderContext = {}) {
+  const declared = ctx.instance?.(id)
+  if (declared) return declared
+  const parts = splitPath(id.slice(id.indexOf(':') + 1))
+  const owner = parts[parts.length - 1].name
   // A leading acronym is lowercased as a whole, such as `HTTPServer` → `httpServer`.
   const acronym = owner.match(/^[A-Z]+(?=[A-Z][a-z]|$)/)?.[0]
   const head = acronym && acronym.length > 1 ? acronym : owner[0]
@@ -80,19 +90,21 @@ function member(name: string) {
 }
 
 /**
- * The name of a path without parameters:
- * - instance members follow the instance name of their owner, such as `fiber.ctx`, `ctx.use`
- *   and `ctx["std:cli"]`; a call signature is the instance name itself, such as `http`;
+ * The name of an entry id without parameters:
+ * - instance members follow the instance name of their owner (see {@link instanceName}), such
+ *   as `fiber.ctx`, `ctx.use` and `ctx["std:cli"]`; a call signature is the instance name
+ *   itself, such as `http`;
  * - static members follow the owner path, such as `Service.init` and `FsError[Symbol.hasInstance]`;
  * - constructors and construct signatures are `new <owner path>`, such as `new Cli`.
  */
-function pathName(path: string, constructor = false) {
+function pathName(id: string, ctx: RenderContext, constructor = false) {
+  const path = id.slice(id.indexOf(':') + 1)
   const parts = splitPath(path)
   const last = parts[parts.length - 1]
   const owner = path.slice(0, path.length - last.sep.length - last.name.length)
   if (constructor || (last.sep === '#' && last.name === 'new()')) return `new ${owner}`
   if (last.sep === '#') {
-    const base = instanceName(parts[parts.length - 2].name)
+    const base = instanceName(id.slice(0, id.length - last.sep.length - last.name.length), ctx)
     return last.name === '()' ? base : base + member(last.name)
   }
   if (last.sep === '.') return owner + member(last.name)
@@ -100,8 +112,8 @@ function pathName(path: string, constructor = false) {
 }
 
 /** The name of an entry without parameters (see {@link pathName}), and whether the entry is called (see {@link isCalled}). */
-function entryName(entry: DocsEntry) {
-  const name = pathName(entry.path, entry.kind === 'constructor')
+function entryName(entry: DocsEntry, ctx: RenderContext) {
+  const name = pathName(entry.id, ctx, entry.kind === 'constructor')
   return { name, called: name.startsWith('new ') || isCalled(entry) }
 }
 
@@ -115,14 +127,14 @@ function paramList(params: Param[]) {
  * - called entries: the name followed by `()`, such as `ctx.use()` and `new Cli()`;
  * - others: the name, such as `fiber.ctx` and `Service.init`.
  */
-export function displayName(entry: DocsEntry) {
-  const { name, called } = entryName(entry)
+export function displayName(entry: DocsEntry, ctx: RenderContext = {}) {
+  const { name, called } = entryName(entry, ctx)
   return called ? name + '()' : name
 }
 
 /** The name of a call with its parameters, such as `ctx.effect(execute, label?)`. */
-function callName(entry: DocsEntry, shape: CallShape) {
-  return `${entryName(entry).name}(${paramList(shape.params)})`
+function callName(entry: DocsEntry, shape: CallShape, ctx: RenderContext) {
+  return `${entryName(entry, ctx).name}(${paramList(shape.params)})`
 }
 
 /** Formats text as an inline code span. */
@@ -149,9 +161,9 @@ function escapeText(text: string) {
  * - The heading of a called entry shows the parameters of its first signature, which the
  *   outline omits, such as `ctx.effect(execute, label?)` shown as `ctx.effect()` in the outline.
  */
-export function renderHeading(entry: DocsEntry, level: number) {
+export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
   const badge = badges(entry)
-  const { name, called } = entryName(entry)
+  const { name, called } = entryName(entry, ctx)
   const prefix = PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
   if (called) {
@@ -167,9 +179,8 @@ export function renderHeading(entry: DocsEntry, level: number) {
  * The heading of an entry absent from the catalogs, named after its path, such as
  * `fiber.settled` for `cordis:Fiber#settled`, with the anchor that the entry would have.
  */
-export function renderMissing(id: string, level: number) {
-  const path = id.slice(id.indexOf(':') + 1)
-  return `${'#'.repeat(level)} ${escapeText(pathName(path))} {#${entryAnchor(id)}}`
+export function renderMissing(id: string, level: number, ctx: RenderContext = {}) {
+  return `${'#'.repeat(level)} ${escapeText(pathName(id, ctx))} {#${entryAnchor(id)}}`
 }
 
 /**
@@ -421,13 +432,11 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  *
  * @param options.heading - whether the heading is rendered; a flat directive renders the
  *   declaration that is the subject of the page without it
- * @param options.linkable - whether an entry is placed in the documentation, so that the names
- *   of types that refer to it are links (see {@link typeFormatter})
  */
 export function renderEntry(entry: DocsEntry, level: number, options: RenderOptions = {}) {
   const { heading = true } = options
   const format = typeFormatter(entry, options.linkable)
-  const blocks = heading ? [renderHeading(entry, level)] : []
+  const blocks = heading ? [renderHeading(entry, level, options)] : []
   const groups = signatureGroups(entry)
   const several = groups.reduce((count, group) => count + group.signatures.length, 0) > 1
   const text = docText(level)
@@ -443,7 +452,7 @@ export function renderEntry(entry: DocsEntry, level: number, options: RenderOpti
         list = [list, ...rest].filter(Boolean).join('\n')
       }
       if (!several || shape?.kind !== 'call') return list
-      return inlineCode(callName(entry, shape)) + (list ? '\n\n' + list : '')
+      return inlineCode(callName(entry, shape, options)) + (list ? '\n\n' + list : '')
     }).filter(Boolean)
     blocks.push(...items)
     for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
@@ -453,9 +462,8 @@ export function renderEntry(entry: DocsEntry, level: number, options: RenderOpti
   return blocks.join('\n\n')
 }
 
-export interface RenderOptions {
+export interface RenderOptions extends RenderContext {
   heading?: boolean
-  linkable?: (id: string) => boolean
 }
 
 /** The heading level of the entry of a directive (see {@link LEVELS}). */
@@ -472,13 +480,12 @@ export function entryLevel(entry: DocsEntry) {
  *   and `Instance Methods`, each omitted without members.
  *
  * @param members - the members in the order of the documentation
- * @param linkable - see {@link renderEntry}
  */
-export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string, linkable?: (id: string) => boolean) {
+export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string, ctx: RenderContext = {}) {
   flat &&= isDeclaration(entry)
   const level = entryLevel(entry)
-  const blocks = [renderEntry(entry, level, { heading: !flat, linkable }), body]
-  const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member, { linkable }))
+  const blocks = [renderEntry(entry, level, { ...ctx, heading: !flat }), body]
+  const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member, ctx))
   if (!flat) {
     blocks.push(...render(members))
   } else {
