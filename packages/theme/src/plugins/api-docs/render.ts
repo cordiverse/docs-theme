@@ -3,6 +3,7 @@
 import { entryAnchor, splitPath } from './anchor.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, memberGroup, type listedMembers } from './members.ts'
+import type { internalizeLinks } from './public.ts'
 import { parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
 import type { ApiDoc, ApiDocParam, DocsEntry } from '@cordisjs/docs-cli'
 
@@ -76,6 +77,11 @@ export interface RenderContext {
    * link to the entry.
    */
   link?: (id: string, index: number) => string | undefined
+  /**
+   * Rewrites the links of a reference (`@see`) to pages of the site at its public URL into
+   * internal links (see {@link internalizeLinks}).
+   */
+  internalize?: (text: string) => string
 }
 
 /**
@@ -282,7 +288,7 @@ function seeAlso(items: string[]) {
  *   the signatures (see {@link renderShape}) and are therefore omitted
  * @param details - blocks placed after the remarks, such as the members of an enum
  */
-export function renderDoc(doc: ApiDoc, level: number, typed = false, details: string[] = []): string[] {
+export function renderDoc(doc: ApiDoc, level: number, typed = false, details: string[] = [], ctx: RenderContext = {}): string[] {
   const text = docText(level)
   const blocks: string[] = []
   if (doc.deprecated) blocks.push(container('danger', LABELS.deprecated, text(doc.deprecated)))
@@ -303,7 +309,7 @@ export function renderDoc(doc: ApiDoc, level: number, typed = false, details: st
     }
   }
   if (doc.see?.length) {
-    blocks.push(seeAlso(doc.see.map(text)))
+    blocks.push(seeAlso(doc.see.map(item => text(ctx.internalize?.(item) ?? item))))
   }
   for (const tag of doc.tags ?? []) {
     const name = capitalize(tag.name)
@@ -555,7 +561,7 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
     return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
   }).filter(Boolean)
   for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
-  if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : []))
+  if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : [], ctx))
   else if (members) blocks.push(members)
   return blocks
 }

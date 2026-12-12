@@ -191,6 +191,29 @@ describe('configuration files', () => {
   })
 })
 
+describe('public URL', () => {
+  test('site.yaml declares the public URL of the site, without a trailing slash', () => {
+    for (const [value, expected] of [['https://cordis.dev/', 'https://cordis.dev'], ['http://a.io/docs', 'http://a.io/docs']]) {
+      const root = fixture({ 'site.yaml': `publicUrl: ${value}\n` })
+      try {
+        const { config, errors } = readSiteConfig(root)
+        assert.deepEqual(errors, [])
+        assert.equal(config!.publicUrl, expected)
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+    const root = fixture({ 'site.yaml': 'publicUrl: cordis.dev\n' })
+    try {
+      const { config, errors } = readSiteConfig(root)
+      assert.equal(config!.publicUrl, undefined)
+      assert.match(errors[0], /invalid publicUrl "cordis\.dev"/)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('mounts and sidebars', () => {
   function layout(site: string, extra: Record<string, string> = {}) {
     const root = fixture({ 'site.yaml': site, ...CORDIS_FILES, ...extra })

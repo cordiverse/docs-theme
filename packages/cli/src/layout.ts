@@ -21,6 +21,8 @@ export interface SiteLayout {
   warnings: string[]
   /** Configuration files whose changes require reloading the config, by real path. */
   deps: string[]
+  /** The URL at which the site is published, without a trailing slash (see `publicUrl` of `site.yaml`). */
+  publicUrl?: string
 }
 
 /**
@@ -64,6 +66,7 @@ export function loadLayout(root: string): SiteLayout {
     errors,
     warnings,
     deps,
+    ...(site.config?.publicUrl ? { publicUrl: site.config.publicUrl } : {}),
   }
 }
 

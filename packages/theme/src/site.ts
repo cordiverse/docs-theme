@@ -9,6 +9,7 @@ import { createApiDocs } from './plugins/api-docs/index.ts'
 import { docLinks } from './plugins/doc-links/index.ts'
 import { openInVSCode } from './plugins/open-in-vscode/index.ts'
 import { createPageGraph } from './plugins/page-graph/index.ts'
+import { canonicalize, fileToUrl } from './plugins/page-graph/url.ts'
 import { pageMarkdown } from './plugins/page-markdown/index.ts'
 import { pageMenu } from './plugins/page-markdown/menu.ts'
 import { audienceTags } from './plugins/page-markdown/tags.ts'
@@ -51,7 +52,16 @@ export function defineSite(root: string) {
 
   // Source transforms shared by the HTML pages and the Markdown output, see `Stage`.
   const pipeline = new SourcePipeline({ srcDir })
-  const apiDocs = createApiDocs({ srcDir, sources, mounts })
+  // References to pages at the public URL of the site are labeled with the titles of the pages.
+  const titles = new WeakMap<object, Map<string, string>>()
+  const pageTitle = (path: string) => {
+    const graph = pageGraph.current()
+    if (!graph) return
+    let byUrl = titles.get(graph)
+    if (!byUrl) titles.set(graph, byUrl = new Map([...graph.titles].map(([file, title]) => [fileToUrl(file), title])))
+    return byUrl.get(canonicalize(path))
+  }
+  const apiDocs = createApiDocs({ srcDir, sources, mounts, publicUrl: layout.publicUrl, pageTitle })
   pipeline.register(apiDocs.transform)
   pipeline.register(docLinks({ srcDir, mounts }))
   pipeline.register(audienceTags())

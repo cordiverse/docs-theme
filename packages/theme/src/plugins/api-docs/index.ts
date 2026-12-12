@@ -14,6 +14,10 @@ export interface ApiDocsOptions {
   srcDir: string
   sources: Source[]
   mounts: MountTable
+  /** The URL at which the site is published, without a trailing slash (see {@link LinkContext.publicUrl}). */
+  publicUrl?: string
+  /** The title of the page at a site path, if any (see {@link LinkContext.pageTitle}). */
+  pageTitle?: (path: string) => string | undefined
   /**
    * Called in dev after a catalog or a directive changes and the affected pages are reloaded,
    * such as to rebuild the page graph, whose links include the expanded API links.
@@ -39,8 +43,8 @@ const USES_API = /^ {0,3}:{3,}\s*api\b|api:/im
  * logged, and the transform renders the fallbacks of invalid content (see {@link expandApiDocs}).
  * The transform is strict until the plugin resolves the config of a dev server.
  */
-export function createApiDocs({ srcDir, sources, mounts, onChange }: ApiDocsOptions) {
-  const ctx: LinkContext = { entries: new Map<string, CatalogEntry>(), index: new Map<string, Placement>(), mounts }
+export function createApiDocs({ srcDir, sources, mounts, publicUrl, pageTitle, onChange }: ApiDocsOptions) {
+  const ctx: LinkContext = { entries: new Map<string, CatalogEntry>(), index: new Map<string, Placement>(), mounts, publicUrl, pageTitle }
   let loaded = false
   let strict = true
   let warn = (message: string) => console.warn(message)

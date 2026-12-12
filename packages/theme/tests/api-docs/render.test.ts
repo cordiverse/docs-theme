@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { entryAnchor, findAnchorConflicts, slugify } from '../../src/plugins/api-docs/anchor.ts'
+import { internalizeLinks } from '../../src/plugins/api-docs/public.ts'
 import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups, typeFormatter, type RenderContext } from '../../src/plugins/api-docs/render.ts'
 import type { DocsEntry } from '@cordisjs/docs-cli'
 
@@ -332,5 +333,31 @@ describe('overloads', () => {
       '::: danger Deprecated\nOld.\n:::',
       'Two.',
     ].join('\n\n'))
+  })
+})
+
+describe('public URL', () => {
+  const title = (path: string) => path === '/guide/effects' ? 'Effects' : undefined
+
+  test('links to pages at the public URL become links to site paths', () => {
+    const text = [
+      '<https://cordis.dev/guide/effects> for details',
+      '[Effects](https://cordis.dev/guide/effects#cleanup)',
+      '<https://cordis.dev/guide/other?x=1>',
+      '<https://cordis.dev.example.com/guide> `https://cordis.dev/code`',
+    ].join('\n')
+    assert.equal(internalizeLinks(text, 'https://cordis.dev', title), [
+      '[Effects](</guide/effects>) for details',
+      '[Effects](/guide/effects#cleanup)',
+      '[/guide/other](</guide/other?x=1>)',
+      '<https://cordis.dev.example.com/guide> `https://cordis.dev/code`',
+    ].join('\n'))
+  })
+
+  test('references are internalized when rendered', () => {
+    const [see] = renderDoc({ see: ['<https://cordis.dev/guide/effects>'] }, 2, false, [], {
+      internalize: text => internalizeLinks(text, 'https://cordis.dev', title),
+    })
+    assert.equal(see, '::: info\nSee: [Effects](</guide/effects>)\n:::')
   })
 })

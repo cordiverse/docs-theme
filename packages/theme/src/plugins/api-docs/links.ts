@@ -5,6 +5,7 @@ import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
 import { isDeclaration, listedMembers, ownerId } from './members.ts'
+import { internalizeLinks } from './public.ts'
 import { displayName, groupAnchor, inlineCode, type RenderContext, type renderEnumMembers } from './render.ts'
 
 /** The location of the directive that documents an entry. */
@@ -66,6 +67,10 @@ export interface LinkContext {
   entries: Map<string, CatalogEntry>
   index: Map<string, Placement>
   mounts: MountTable
+  /** The URL at which the site is published, without a trailing slash, whose links in references are internalized. */
+  publicUrl?: string
+  /** The title of the page at a site path, if any. */
+  pageTitle?: (path: string) => string | undefined
 }
 
 export interface LinkError {
@@ -109,6 +114,7 @@ export function renderContext(ctx: LinkContext, file?: string): RenderContext {
       const mixin = mixinsOf(ctx.entries).get(id)?.find(mixin => ctx.index.has(mixin))
       return mixin === undefined ? undefined : ctx.entries.get(mixin)!.entry
     },
+    internalize: ctx.publicUrl === undefined ? undefined : text => internalizeLinks(text, ctx.publicUrl!, ctx.pageTitle),
     link: (id, index) => {
       if (file === undefined) return
       const result = resolveApiLink(`api:${id}`, file, ctx)

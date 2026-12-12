@@ -56,6 +56,8 @@ export interface SiteConfigFile {
   nav: NavItem[]
   /** Sidebars in order; keys are URL paths starting and ending with `/`. */
   sidebars: SidebarConfig[]
+  /** The URL at which the site is published, without a trailing slash, such as `https://cordis.dev`. */
+  publicUrl?: string
 }
 
 export const DOCS_FILE = 'docs.yaml'
@@ -177,7 +179,7 @@ export function readDocsConfig(root: string, source: Source): { config?: DocsCon
   return { config, errors: yaml.errors }
 }
 
-/** Reads `site.yaml` under the site root: the sources, the navigation and the sidebars. */
+/** Reads `site.yaml` under the site root: the sources, the navigation, the sidebars and the public URL. */
 export function readSiteConfig(root: string): { config?: SiteConfigFile; errors: string[] } {
   let text: string
   try {
@@ -188,9 +190,18 @@ export function readSiteConfig(root: string): { config?: SiteConfigFile; errors:
   const yaml = new YamlFile(SITE_FILE, text)
   if (yaml.errors.length) return { errors: yaml.errors }
   const config: SiteConfigFile = { file: SITE_FILE, sources: [], nav: [], sidebars: [] }
-  const top = yaml.map(yaml.root, SITE_FILE, ['sources', 'nav', 'sidebar'])
+  const top = yaml.map(yaml.root, SITE_FILE, ['sources', 'nav', 'sidebar', 'publicUrl'])
   const sources = top?.get('sources')
   if (sources) config.sources = parseSources(yaml, sources.value, root)
+  const publicUrl = top?.get('publicUrl')
+  if (publicUrl) {
+    const url = yaml.string(publicUrl.value, '"publicUrl"')
+    if (url !== undefined && !/^https?:\/\/[^/?#\s]+(?:\/[^?#\s]*)?$/.test(url)) {
+      yaml.error(publicUrl.value, `invalid publicUrl "${url}", expected an http(s) URL without query and hash`)
+    } else if (url !== undefined) {
+      config.publicUrl = url.replace(/\/+$/, '')
+    }
+  }
   const nav = top?.get('nav')
   if (nav && yaml.seq(nav.value, '"nav"')) config.nav = (nav.value as Node).toJSON() as NavItem[]
   const sidebar = top?.get('sidebar')
