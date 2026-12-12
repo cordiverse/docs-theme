@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { parseDirectives } from '../../src/plugins/api-docs/directives.ts'
 
-const levels = (source: string) => parseDirectives(source).directives.map(d => [d.id, d.level])
+const ids = (source: string) => parseDirectives(source).directives.map(d => d.id)
 
 describe('::: api directives', () => {
   test('a directive selects the entry after `api` and keeps its body', () => {
@@ -10,8 +10,8 @@ describe('::: api directives', () => {
     const { directives, errors } = parseDirectives(source)
     assert.deepEqual(errors, [])
     assert.deepEqual(directives, [
-      { id: 'cordis:Context#use', start: 2, end: 5, level: 2, body: 'Note **here**.\n' },
-      { id: 'cordis:Events#"cli/error"', start: 7, end: 8, level: 2, body: '' },
+      { id: 'cordis:Context#use', flat: false, start: 2, end: 5, body: 'Note **here**.\n' },
+      { id: 'cordis:Events#"cli/error"', flat: false, start: 7, end: 8, body: '' },
     ])
   })
 
@@ -23,7 +23,7 @@ describe('::: api directives', () => {
       '- item', '  ```', '  ::: api cordis:C', '  ```',
       '::: api cordis:D', ':::',
     ].join('\n')
-    assert.deepEqual(levels(source), [['cordis:D', 2]])
+    assert.deepEqual(ids(source), ['cordis:D'])
   })
 
   test('containers nested in the body are kept in the body', () => {
@@ -35,38 +35,10 @@ describe('::: api directives', () => {
     assert.equal(long[0].end, 2)
   })
 
-  test('the heading level is one below the nearest preceding heading, within 2 to 6', () => {
-    const source = [
-      '::: api cordis:A', ':::',
-      '# H1', '::: api cordis:B', ':::',
-      '### H3', '```', '## in code', '```', '::: api cordis:C', ':::',
-      '###### H6', '::: api cordis:D', ':::',
-      'Setext', '------', '::: api cordis:E', ':::',
-      '## H2', '::: api cordis:F', '#### in body', ':::', '::: api cordis:G', ':::',
-      '- item', '---', '::: api cordis:H', ':::',
-    ].join('\n')
-    assert.deepEqual(levels(source), [
-      ['cordis:A', 2], ['cordis:B', 2], ['cordis:C', 4], ['cordis:D', 6],
-      ['cordis:E', 3], ['cordis:F', 3], ['cordis:G', 3], ['cordis:H', 3],
-    ])
-  })
-
-  test('members are nested below the directive of their owner under the same heading', () => {
-    const source = [
-      '# Page',
-      '::: api m:Http', ':::',
-      '::: api m:Http#get', ':::',
-      '::: api m:Http.Config', ':::',
-      '::: api m:Http.Config#timeout', ':::',
-      '::: api m:Http#post', ':::',
-      '::: api m:HttpError', ':::',
-      '## Section',
-      '::: api m:Http#put', ':::',
-    ].join('\n')
-    assert.deepEqual(levels(source), [
-      ['m:Http', 2], ['m:Http#get', 3], ['m:Http.Config', 3], ['m:Http.Config#timeout', 4],
-      ['m:Http#post', 3], ['m:HttpError', 2], ['m:Http#put', 3],
-    ])
+  test('the flat mode precedes the entry id', () => {
+    const { directives } = parseDirectives(['::: api flat cordis:Fiber', ':::', '::: api   flat   cordis:Fiber', ':::'].join('\n'))
+    assert.deepEqual(directives.map(d => [d.id, d.flat]), [['cordis:Fiber', true], ['cordis:Fiber', true]])
+    assert.match(parseDirectives('::: api flat\n:::').errors[0].message, /missing entry id/)
   })
 
   test('invalid directives are reported with their lines', () => {

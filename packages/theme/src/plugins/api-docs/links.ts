@@ -4,6 +4,7 @@ import type { MountTable } from '@cordisjs/docs-cli'
 import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
+import { isDeclaration, listedMembers } from './members.ts'
 import { displayName, inlineCode } from './render.ts'
 
 /** The location of the directive that documents an entry. */
@@ -12,21 +13,42 @@ export interface Placement {
   file: string
   /** 1-based line of the directive. */
   line: number
+  /**
+   * The anchor of the entry on the page; empty for the declaration of a flat directive, which
+   * is the subject of the page and is linked by the page itself.
+   */
   anchor: string
+  /** The id of the declaration whose directive lists the entry as a member, if any. */
+  owner?: string
 }
 
 /**
- * Maps entry ids to the directives that document them. Pages are scanned in the order of their
- * paths and directives in source order, so an entry selected by several directives maps to the
- * first one. Directives of unknown entries are skipped; the pages report them when rendered.
+ * Maps entry ids to the directives that document them:
+ * - an entry selected by a directive maps to that directive; pages are scanned in the order of
+ *   their paths and directives in source order, so an entry selected by several directives
+ *   maps to the first one;
+ * - a member of a declaration (see {@link listedMembers}) that no directive selects maps to the
+ *   directive of the declaration, which lists it.
+ *
+ * Directives of unknown entries are skipped; the pages report them when rendered.
  */
-export function buildIndex(pages: { file: string; source: string }[], entries: Map<string, unknown>) {
+export function buildIndex(pages: { file: string; source: string }[], entries: Map<string, CatalogEntry>) {
   const index = new Map<string, Placement>()
   const sorted = [...pages].sort((a, b) => a.file < b.file ? -1 : +(a.file > b.file))
   for (const { file, source } of sorted) {
     for (const directive of parseDirectives(source).directives) {
-      if (!entries.has(directive.id) || index.has(directive.id)) continue
-      index.set(directive.id, { file, line: directive.start + 1, anchor: entryAnchor(directive.id) })
+      const item = entries.get(directive.id)
+      if (!item || index.has(directive.id)) continue
+      const flat = directive.flat && isDeclaration(item.entry)
+      index.set(directive.id, { file, line: directive.start + 1, anchor: flat ? '' : entryAnchor(directive.id) })
+    }
+  }
+  for (const [id, placement] of [...index]) {
+    const owner = entries.get(id)!.entry
+    if (!isDeclaration(owner)) continue
+    for (const member of listedMembers(owner, entries)) {
+      if (index.has(member.id)) continue
+      index.set(member.id, { file: placement.file, line: placement.line, anchor: entryAnchor(member.id), owner: id })
     }
   }
   return index
@@ -60,14 +82,17 @@ function lookup(href: string, ctx: LinkContext) {
  * Resolves `api:<entry id>` on a page into the link to the directive of the entry:
  * - `#<anchor>` when the directive is on the same page;
  * - `doc:<source-id>/<path>#<anchor>` otherwise, which the `doc:` link transform expands.
+ *
+ * The link to the declaration of a flat directive has no anchor (`#` on the same page).
  */
 export function resolveApiLink(href: string, file: string, ctx: LinkContext): { id: string; link: string } | { error: string } {
   const id = lookup(href, ctx)
   if (!ctx.entries.has(id)) return { error: `unknown API entry "${id}" in "${href}"` }
   const placement = ctx.index.get(id)
   if (!placement) return { error: `API entry "${id}" in "${href}" is not documented by any "::: api" directive` }
-  if (placement.file === file) return { id, link: '#' + placement.anchor }
-  return { id, link: `${docLink(placement.file, ctx.mounts)}#${placement.anchor}` }
+  const fragment = placement.anchor ? '#' + placement.anchor : ''
+  if (placement.file === file) return { id, link: fragment || '#' }
+  return { id, link: docLink(placement.file, ctx.mounts) + fragment }
 }
 
 /**

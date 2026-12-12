@@ -74,8 +74,8 @@ describe('link index', () => {
       'cordis/reference/y.md': '# Y\n\n```\n::: api cordis:A\n:::\n```\n',
     })
     assert.deepEqual(Object.fromEntries(ctx.index), {
-      'cordis:B': { file: 'cordis/reference/z.md', line: 1, anchor: 'cordis-B' },
-      'cordis:A': { file: 'cordis/reference/z.md', line: 4, anchor: 'cordis-A' },
+      'cordis:B': { file: 'cordis/reference/z.md', line: 1, anchor: 'cordis-b' },
+      'cordis:A': { file: 'cordis/reference/z.md', line: 4, anchor: 'cordis-a' },
     })
   })
 })
@@ -95,22 +95,22 @@ describe('api: links', () => {
       '[ref]: api:cordis:Context#use',
     ].join('\n\n')
     const expected = [
-      '[use](doc:cordis/reference/context.md#cordis-Context-use) [ev](<doc:cordis/reference/context.md#cordis-Events-a_b_c>)',
+      '[use](doc:cordis/reference/context.md#cordis-context-use) [ev](<doc:cordis/reference/context.md#cordis-events-a_b_c>)',
       '`[x](api:cordis:Missing)`',
       '```md\n[x](api:cordis:Missing)\n```',
-      '<a href="doc:cordis/reference/context.md#cordis-Context-use">html</a>',
-      '[`Context#use()`](<doc:cordis/reference/context.md#cordis-Context-use>)',
-      '[ref]: doc:cordis/reference/context.md#cordis-Context-use',
+      '<a href="doc:cordis/reference/context.md#cordis-context-use">html</a>',
+      '[`ctx.use()`](<doc:cordis/reference/context.md#cordis-context-use>)',
+      '[ref]: doc:cordis/reference/context.md#cordis-context-use',
     ].join('\n\n')
     assert.deepEqual(resolveApiLinks(input, 'webui/guide/index.md', ctx), { text: expected, errors: [] })
-    assert.equal(resolveApiLinks('[use](api:cordis:Context#use)', 'cordis/reference/context.md', ctx).text, '[use](#cordis-Context-use)')
+    assert.equal(resolveApiLinks('[use](api:cordis:Context#use)', 'cordis/reference/context.md', ctx).text, '[use](#cordis-context-use)')
   })
 
   test('the doc: link stage expands the result to a relative link', () => {
     const file = 'webui/guide/index.md'
     const { text } = resolveApiLinks('[use](api:cordis:Context#use)', file, ctx)
     const linkCtx = { srcDir: join(root, 'docs'), mounts }
-    assert.equal(expandLinks(text, file, linkCtx), '[use](../../cordis/reference/context.md#cordis-Context-use)')
+    assert.equal(expandLinks(text, file, linkCtx), '[use](../../cordis/reference/context.md#cordis-context-use)')
   })
 
   test('unknown and undocumented entries are reported with their lines', () => {
@@ -137,21 +137,17 @@ describe('directive expansion', () => {
     assert.equal(expandApiDocs(pages[file], file, ctx), [
       '# Context',
       '',
-      '## `Context#use()` {#cordis-Context-use}',
+      '### ctx.use() {#cordis-context-use}',
       '',
-      '```ts\nContext#use(): void\n```',
-      '',
-      'Use it; see [on](#cordis-Context-on).',
+      'Use it; see [on](#cordis-context-on).',
       '',
       'Hand-written.',
       '',
-      '## `Context#on()` {#cordis-Context-on}',
-      '',
-      '```ts\nContext#on(): void\n```',
+      '### ctx.on() {#cordis-context-on}',
       '',
       '**See also**',
       '',
-      '- [`Context.off`](doc:cordis/reference/events.md#cordis-Context-off)',
+      '- [`Context.off`](doc:cordis/reference/events.md#cordis-context-off)',
       '',
     ].join('\n'))
   })
@@ -182,6 +178,70 @@ describe('directive expansion', () => {
   })
 })
 
+describe('members', () => {
+  const prop = (id: string, fields: Partial<DocsEntry> = {}) => entry(id, { kind: 'property', signature: `${id.split(/[#.]/).pop()}: number`, ...fields })
+  const entries = [
+    entry('m:Fiber', { kind: 'class', signature: 'class Fiber', doc: { summary: 'A fiber.' } }),
+    entry('m:Fiber#constructor', { kind: 'constructor', signature: 'constructor(ctx: Context): Fiber' }),
+    prop('m:Fiber#state'),
+    entry('m:Fiber#dispose', { signature: 'dispose(): void' }),
+    prop('m:Fiber#await', { stability: 'deprecated' }),
+    prop('m:Fiber#uid', { hidden: true }),
+    prop('m:Fiber#Ctx'),
+    entry('m:Fiber.is', { signature: 'is(value: any): boolean' }),
+    entry('m:Fiber.Options', { kind: 'interface', signature: 'interface Options' }),
+    prop('m:Fiber.Options#timeout'),
+    entry('m:Context', { kind: 'class', signature: 'class Context' }),
+    entry('m:Context#emit', { signature: 'emit(): void' }),
+    prop('m:Context#fiber'),
+    prop('m:Context#timer'),
+  ]
+  const pages = {
+    'cordis/reference/fiber.md': '# Fiber\n\n::: api flat m:Fiber\nNote.\n:::\n\n::: api m:Context\n:::\n',
+    'cordis/reference/timer.md': '::: api m:Context#timer\n:::\n',
+  }
+  const ctx = context(entries, pages)
+
+  test('a declaration lists its members that no directive selects, except deprecated, hidden and nested declarations', () => {
+    assert.deepEqual(Object.fromEntries([...ctx.index].map(([id, placement]) => [id, placement.owner ?? placement.anchor])), {
+      'm:Fiber': '',
+      'm:Context': 'm-context',
+      'm:Context#timer': 'm-context-timer',
+      'm:Fiber#constructor': 'm:Fiber',
+      'm:Fiber.is': 'm:Fiber',
+      'm:Fiber#Ctx': 'm:Fiber',
+      'm:Fiber#dispose': 'm:Fiber',
+      'm:Fiber#state': 'm:Fiber',
+      'm:Context#fiber': 'm:Context',
+      'm:Context#emit': 'm:Context',
+    })
+    const links = resolveApiLinks('<api:m:Fiber> <api:m:Fiber#state>', 'cordis/reference/fiber.md', ctx).text
+    assert.equal(links, '[`Fiber`](<#>) [`fiber.state`](<#m-fiber-state>)')
+  })
+
+  test('a flat directive groups the members of a declaration under headings of the page', () => {
+    const text = expandApiDocs(pages['cordis/reference/fiber.md'], 'cordis/reference/fiber.md', ctx)
+    const headings = text.split('\n').filter(line => line.startsWith('#') || line === 'A fiber.' || line === 'Note.')
+    assert.deepEqual(headings, [
+      '# Fiber',
+      'A fiber.',
+      'Note.',
+      '## Static Members',
+      '### new Fiber(<span class="ignore-header">ctx</span>) {#m-fiber-constructor}',
+      '### Fiber.is(<span class="ignore-header">value</span>) {#m-fiber.is}',
+      '## Instance Properties',
+      '### fiber.Ctx {#m-fiber-ctx}',
+      '### fiber.state {#m-fiber-state}',
+      '## Instance Methods',
+      '### fiber.dispose() {#m-fiber-dispose}',
+      // Without the flat mode, properties precede methods.
+      '## Class: Context {#m-context}',
+      '### ctx.fiber {#m-context-fiber}',
+      '### ctx.emit() {#m-context-emit}',
+    ])
+  })
+})
+
 describe('createApiDocs', () => {
   test('the transform uses the catalogs and pages passed to `load`', () => {
     writeCatalog('cordis', [entry('cordis:Context#use')])
@@ -192,6 +252,6 @@ describe('createApiDocs', () => {
     const run = () => api.transform.transform('[use](api:cordis:Context#use)', { file: 'site/index.md', target: 'html' })
     assert.throws(run, /before the catalogs are loaded/)
     assert.deepEqual(api.load(['cordis/reference/context.md', 'site/index.md']), [])
-    assert.equal(run(), '[use](doc:cordis/reference/context.md#cordis-Context-use)')
+    assert.equal(run(), '[use](doc:cordis/reference/context.md#cordis-context-use)')
   })
 })

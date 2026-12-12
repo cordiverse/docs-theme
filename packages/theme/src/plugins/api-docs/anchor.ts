@@ -9,22 +9,24 @@
  *   is kept; within member names, the characters `A-Z a-z 0-9 _ $ -` are kept and every run
  *   of other characters (including `.` inside quotes and brackets) becomes `_`, except that
  *   such a run is dropped at the start or end of a name that has other characters
- *   (`Events#"cli/error"` → `Events-cli_error`, `FsError.[Symbol.hasInstance]` →
- *   `FsError.Symbol_hasInstance`, `Http#()` → `Http-_`);
- * - the anchor is `<module>-<path>`, such as `cordis-Context-use` and `cordis-Service.init`.
+ *   (`Events#"cli/error"` → `events-cli_error`, `FsError.[Symbol.hasInstance]` →
+ *   `fserror.symbol_hasinstance`, `Http#()` → `http-_`);
+ * - the anchor is `<module>-<path>` in lowercase, such as `cordis-context-use` and
+ *   `cordis-service.init`.
  *
- * Anchors therefore contain only URL-safe characters (`A-Z a-z 0-9 _ $ - .`). Distinct ids
- * may map to the same anchor in principle; {@link findAnchorConflicts} reports such ids.
+ * Anchors therefore contain only URL-safe characters (`a-z 0-9 _ $ - .`). Distinct ids may map
+ * to the same anchor in principle, such as ids differing only in case;
+ * {@link findAnchorConflicts} reports such ids.
  */
 export function entryAnchor(id: string): string {
   const colon = id.indexOf(':')
   const module = id.slice(0, colon).replace(/^@/, '').replaceAll('/', '-')
   const path = id.slice(colon + 1)
-  return `${module}-${encodePath(path)}`
+  return `${module}-${encodePath(path)}`.toLowerCase()
 }
 
 /** Splits a path at `#` and `.` separators outside quotes and brackets. */
-function splitPath(path: string) {
+export function splitPath(path: string) {
   const parts: { sep: string; name: string }[] = []
   let sep = '', name = '', quote = '', depth = 0
   for (const ch of path) {

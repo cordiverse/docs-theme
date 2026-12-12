@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { entryAnchor, findAnchorConflicts } from '../../src/plugins/api-docs/anchor.ts'
-import { renderDoc, renderEntry, renderHeading, signatureGroups } from '../../src/plugins/api-docs/render.ts'
+import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups } from '../../src/plugins/api-docs/render.ts'
 import type { DocsEntry } from '@cordisjs/docs-cli'
 
 function entry(id: string, fields: Partial<DocsEntry> = {}): DocsEntry {
@@ -16,39 +16,138 @@ function entry(id: string, fields: Partial<DocsEntry> = {}): DocsEntry {
 describe('anchors', () => {
   test('anchors are derived from entry ids', () => {
     const cases: [string, string][] = [
-      ['cordis:Context#use', 'cordis-Context-use'],
-      ['cordis:Service.init', 'cordis-Service.init'],
-      ['cordis:Events#"cli/error"', 'cordis-Events-cli_error'],
-      ['cordis:Context#"std:cli"', 'cordis-Context-std_cli'],
-      ['@cordisjs/fs:FsError.[Symbol.hasInstance]', 'cordisjs-fs-FsError.Symbol_hasInstance'],
-      ['@cordisjs/http:Http#()', 'cordisjs-http-Http-_'],
+      ['cordis:Context#use', 'cordis-context-use'],
+      ['cordis:Service.init', 'cordis-service.init'],
+      ['cordis:Events#"cli/error"', 'cordis-events-cli_error'],
+      ['cordis:Context#"std:cli"', 'cordis-context-std_cli'],
+      ['@cordisjs/fs:FsError.[Symbol.hasInstance]', 'cordisjs-fs-fserror.symbol_hasinstance'],
+      ['@cordisjs/http:Http#()', 'cordisjs-http-http-_'],
       ['@cordisjs/cli-cordis/worker:start', 'cordisjs-cli-cordis-worker-start'],
     ]
     for (const [id, anchor] of cases) assert.equal(entryAnchor(id), anchor, id)
   })
 
   test('ids sharing an anchor are reported', () => {
-    assert.deepEqual(findAnchorConflicts(['a:X#"y"', 'a:X#y', 'a:X.y']), ['API entries "a:X#"y"", "a:X#y" share the anchor "a-X-y"'])
+    assert.deepEqual(findAnchorConflicts(['a:X#"y"', 'a:X#y', 'a:X.y', 'a:x#Y']), ['API entries "a:X#"y"", "a:X#y", "a:x#Y" share the anchor "a-x-y"'])
   })
 
   // A real catalog, such as `.sources/cordis/.release/api-catalog.json` of a site.
   const real = process.env.API_CATALOG ?? ''
   test('anchors of a real catalog are URL-safe and distinct', { skip: !real || !existsSync(real) }, () => {
     const ids = Object.keys(JSON.parse(readFileSync(real, 'utf8')).entries)
-    for (const id of ids) assert.match(entryAnchor(id), /^[\w$.-]+$/, id)
+    for (const id of ids) assert.match(entryAnchor(id), /^[a-z0-9_$.-]+$/, id)
     assert.deepEqual(findAnchorConflicts(ids), [])
   })
 })
 
 describe('headings', () => {
-  test('the heading shows the display name, the stability badge and the anchor', () => {
-    assert.equal(renderHeading(entry('cordis:Context#use'), 3), '### `Context#use()` {#cordis-Context-use}')
-    assert.equal(renderHeading(entry('cordis:Service.init', { kind: 'property' }), 2), '## `Service.init` {#cordis-Service.init}')
-    assert.equal(renderHeading(entry('cordis:Events#"cli/error"', { stability: 'experimental' }), 2),
-      '## `Events#"cli/error"` <Badge type="warning" text="experimental" /> {#cordis-Events-cli_error}')
-    assert.equal(renderHeading(entry('cordis:Fiber#await', { stability: 'deprecated' }), 4),
-      '#### `Fiber#await()` <Badge type="danger" text="deprecated" /> {#cordis-Fiber-await}')
-    assert.equal(renderHeading(entry('a:Cli#constructor', { kind: 'constructor' }), 2), '## `new Cli()` {#a-Cli-constructor}')
+  test('instance members follow the instance name, and static members the owner path', () => {
+    const name = (id: string, fields: Partial<DocsEntry> = {}) => displayName(entry(id, { kind: 'property', signature: 'x: number', ...fields }))
+    assert.equal(name('cordis:Fiber#ctx'), 'fiber.ctx')
+    assert.equal(name('cordis:Context#root'), 'ctx.root')
+    assert.equal(name('a:HTTPServer#port'), 'httpServer.port')
+    assert.equal(name('a:Http.ResponseTypes#"event-stream"'), 'responseTypes["event-stream"]')
+    assert.equal(name('cordis:Context#[Spec.key]'), 'ctx[Spec.key]')
+    assert.equal(name('cordis:Service.init'), 'Service.init')
+    assert.equal(name('a:FsError.[Symbol.hasInstance]'), 'FsError[Symbol.hasInstance]')
+    assert.equal(name('a:Events#"cli/error"', { kind: 'method', signature: '"cli/error"(a: string): void' }), 'events["cli/error"]')
+  })
+
+  test('called entries are followed by parentheses', () => {
+    assert.equal(displayName(entry('cordis:Context#use', { signature: 'use(plugin: P, ...args: A): Fiber' })), 'ctx.use()')
+    assert.equal(displayName(entry('a:start', { kind: 'function', signature: 'function start(config: Config): void' })), 'start()')
+    assert.equal(displayName(entry('a:Cli#constructor', { kind: 'constructor', signature: 'constructor(ctx: Context): Cli' })), 'new Cli()')
+    assert.equal(displayName(entry('a:Http#()', { kind: 'signature', signature: '(url: string): Promise<Response>;' })), 'http()')
+    assert.equal(displayName(entry('a:C.Ctor#new()', { kind: 'signature', signature: 'new (ctx: Context): any;' })), 'new C.Ctor()')
+    // A property of a function type is called.
+    assert.equal(displayName(entry('a:Hook#callback', { kind: 'property', signature: 'callback?: ((...args: any[]) => void) | undefined' })), 'hook.callback()')
+    assert.equal(displayName(entry('a:Hook#value', { kind: 'property', signature: 'value: () => void | string' })), 'hook.value()')
+  })
+
+  test('the heading shows the parameters, which the outline ignores, the stability badge and the anchor', () => {
+    const effect = entry('cordis:Context#effect', { signature: 'effect<T>(execute: () => T, label?: string | undefined): T' })
+    assert.equal(renderHeading(effect, 3), '### ctx.effect(<span class="ignore-header">execute, label?</span>) {#cordis-context-effect}')
+    const emit = entry('cordis:Context#emit', { signature: 'emit(name: string, ...args: any[]): void', stability: 'deprecated' })
+    assert.equal(renderHeading(emit, 4), '#### ctx.emit(<span class="ignore-header">name, ...args</span>) <Badge type="danger" text="deprecated" /> {#cordis-context-emit}')
+    assert.equal(renderHeading(entry('cordis:Fiber#dispose', { signature: 'dispose(): void' }), 2), '## fiber.dispose() {#cordis-fiber-dispose}')
+    assert.equal(renderHeading(entry('cordis:Context#"std:cli"', { kind: 'property', signature: '"std:cli": Cli', stability: 'experimental' }), 2),
+      '## ctx\\["std:cli"\\] <Badge type="warning" text="experimental" /> {#cordis-context-std_cli}')
+  })
+})
+
+describe('types', () => {
+  test('values show their types', () => {
+    assert.equal(renderEntry(entry('cordis:Fiber#ctx', { kind: 'property', signature: 'readonly ctx: Context' }), 3), '### fiber.ctx {#cordis-fiber-ctx}\n\n- type: `Context`')
+    assert.equal(renderEntry(entry('a:Config#path', { kind: 'property', signature: 'path?: string | undefined' }), 3), '### config.path {#a-config-path}\n\n- type: `string`')
+    assert.equal(renderEntry(entry('a:Config#check', { kind: 'property', signature: 'check?: (() => boolean) | undefined' }), 3),
+      '### config.check() {#a-config-check}\n\n- returns: `boolean`')
+    assert.equal(renderEntry(entry('a:f', { kind: 'function', signature: 'function f(check?: (() => boolean) | undefined): void' }), 2),
+      '## f(<span class="ignore-header">check?</span>) {#a-f}\n\n- **check:** `() => boolean`')
+    assert.equal(renderEntry(entry('a:X', { kind: 'variable', signature: 'const X: {\n  readonly name: "x";\n}\nnamespace' }), 2), '## X {#a-x}\n\n- type: `{ readonly name: "x"; }`')
+    assert.equal(renderEntry(entry('a:E.Code', { kind: 'variable', signature: 'const Code: {\n  readonly A: "a";\n}\ntype Code = keyof typeof Code;' }), 3),
+      '### E.Code {#a-e.code}\n\n- type: `{ readonly A: "a"; }`')
+    assert.equal(renderEntry(entry('a:K', { kind: 'type', signature: "type K<T = any> = 'a' | `${T}=>`;" }), 2), "## K {#a-k}\n\n- type: `` 'a' | `${T}=>` ``")
+  })
+
+  test('calls show their parameters and return values with their documentation', () => {
+    const text = renderEntry(entry('a:X#f', {
+      signature: 'f<T>(this: X, cb: (value: T) => void, options?: Options | undefined, ...rest: [a: 1, b: 2]): Promise<T>',
+      doc: {
+        summary: 'Summary.',
+        params: [{ name: 'cb', text: 'the callback.' }, { name: 'options.timeout', text: 'timeout\nin ms.' }, { name: 'other', text: 'other.' }],
+        returns: 'the result.',
+      },
+    }), 2)
+    assert.equal(text, [
+      '## x.f(<span class="ignore-header">cb, options?, ...rest</span>) {#a-x-f}',
+      [
+        '- **cb:** `(value: T) => void` the callback.',
+        '- **options:** `Options`',
+        '  - **timeout:** timeout',
+        '    in ms.',
+        '- **rest:** `[a: 1, b: 2]`',
+        '- returns: `Promise<T>` the result.',
+        '- **other:** other.',
+      ].join('\n'),
+      'Summary.',
+    ].join('\n\n'))
+  })
+
+  test('void return values without documentation and return values of constructors are omitted', () => {
+    assert.equal(renderEntry(entry('a:f', { kind: 'function', signature: 'function f(a: A): void' }), 2), '## f(<span class="ignore-header">a</span>) {#a-f}\n\n- **a:** `A`')
+    assert.equal(renderEntry(entry('a:C#constructor', { kind: 'constructor', signature: 'constructor(): C' }), 2), '## new C() {#a-c-constructor}')
+  })
+
+  test('enums list their members after the summary, without deprecated and hidden members', () => {
+    const e = entry('a:E', {
+      kind: 'enum',
+      signature: "const enum E { A, B = 'b', C, D }",
+      doc: { summary: 'An enum.', see: ['x'] },
+      members: [
+        { name: 'A', stability: 'stable', doc: { summary: 'First\nline.' } },
+        { name: 'B', value: "'b'", stability: 'experimental' },
+        { name: 'C', stability: 'deprecated' },
+        { name: 'D', stability: 'stable' },
+        { name: 'E', stability: 'stable', hidden: true },
+      ],
+    })
+    assert.equal(renderEntry(e, 2), [
+      '## Enum: E {#a-e}',
+      'An enum.',
+      "- **A:** First\n  line.\n- **B:** <Badge type=\"warning\" text=\"experimental\" /> `'b'`\n- **D:**",
+      '**See also**',
+      '- x',
+    ].join('\n\n'))
+  })
+
+  test('declarations show their heritage clauses and members', () => {
+    assert.equal(renderEntry(entry('a:C', { kind: 'class', signature: 'class C<T extends A = B> extends Base<T> implements I, J<T>\nnamespace' }), 2),
+      '## Class: C {#a-c}\n\n- extends: `Base<T>`\n- implements: `I`, `J<T>`')
+    // The heritage clauses of merged declarations are combined.
+    assert.equal(renderEntry(entry('a:D', { kind: 'class', signature: "class D\ninterface D extends Pick<A, 'a'>\ninterface D extends B\nnamespace" }), 2),
+      "## Class: D {#a-d}\n\n- extends: `Pick<A, 'a'>`, `B`")
+    // Without members in the catalog, the members of the signature are shown.
+    assert.equal(renderEntry(entry('a:E', { kind: 'enum', signature: "const enum E { A = 'a', B = 'b' }" }), 2), "## Enum: E {#a-e}\n\n- members: `A = 'a'`, `B = 'b'`")
   })
 })
 
@@ -93,8 +192,8 @@ describe('documentation', () => {
   test('code fences and containers are longer than their content', () => {
     const [warning] = renderDoc({ deprecated: 'See\n::: tip\nx\n:::' }, 2)
     assert.equal(warning, ':::: warning Deprecated\nSee\n::: tip\nx\n:::\n::::')
-    const text = renderEntry(entry('a:f', { kind: 'function', signature: 'f(): ```' }), 2)
-    assert.match(text, /\n````ts\nf\(\): ```\n````/)
+    const [example] = renderDoc({ examples: ['f(): ```'] }, 2).slice(1)
+    assert.equal(example, '````ts\nf(): ```\n````')
   })
 })
 
@@ -128,20 +227,28 @@ describe('overloads', () => {
     assert.deepEqual(groups, [{ signatures: [sig(1), sig(2)], doc: { summary: 'Inherited.' } }])
   })
 
-  test('each group renders its signatures in one code block followed by its documentation', () => {
+  test('without overloads, a signature spanning several lines is one signature', () => {
+    const signature = 'const X: {\n  a: 1;\n}'
+    assert.deepEqual(signatureGroups(entry('a:X', { kind: 'variable', signature })), [{ signatures: [signature], doc: undefined }])
+  })
+
+  test('each signature follows its name, and each group is followed by its documentation', () => {
     const text = renderEntry(entry('a:X#f', {
       overloads: [
-        { signature: sig(1), doc: { summary: 'One.' } },
-        { signature: sig(2) },
-        { signature: sig(3), doc: { summary: 'Two.', deprecated: 'Old.' } },
+        { signature: 'f(a: A, b?: B): void', doc: { summary: 'One.', params: [{ name: 'a', text: 'first.' }, { name: 'b', text: 'second.' }] } },
+        { signature: 'f(b: C): R' },
+        { signature: 'f(): void', doc: { summary: 'Two.', deprecated: 'Old.' } },
       ],
       doc: { summary: 'One.' },
     }), 2)
     assert.equal(text, [
-      '## `X#f()` {#a-X-f}',
-      '```ts\nf(a1): void\nf(a2): void\n```',
+      '## x.f(<span class="ignore-header">a, b?</span>) {#a-x-f}',
+      '`x.f(a, b?)`',
+      '- **a:** `A` first.\n- **b:** `B` second.',
+      '`x.f(b)`',
+      '- **b:** `C`\n- returns: `R`',
       'One.',
-      '```ts\nf(a3): void\n```',
+      '`x.f()`',
       '::: warning Deprecated\nOld.\n:::',
       'Two.',
     ].join('\n\n'))

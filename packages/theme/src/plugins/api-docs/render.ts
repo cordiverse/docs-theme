@@ -1,14 +1,23 @@
 // Rendering of API entries as Markdown. All presentation choices are made in this module.
 
-import { entryAnchor } from './anchor.ts'
+import { entryAnchor, splitPath } from './anchor.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
-import type { ApiDoc, DocsEntry } from '@cordisjs/docs-cli'
+import { isCalled, isDeclaration, memberGroup, type listedMembers } from './members.ts'
+import { parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
+import type { ApiDoc, ApiDocParam, DocsEntry } from '@cordisjs/docs-cli'
 
 /** Labels of the generated sections. */
 export const LABELS = {
   deprecated: 'Deprecated',
   parameters: 'Parameters',
-  returns: 'Returns',
+  type: 'type',
+  returns: 'returns',
+  extends: 'extends',
+  implements: 'implements',
+  members: 'members',
+  static: 'Static Members',
+  property: 'Instance Properties',
+  method: 'Instance Methods',
   mode: 'Dispatch mode',
   example: 'Example',
   examples: 'Examples',
@@ -21,26 +30,94 @@ export const BADGES: Partial<Record<DocsEntry['stability'], string>> = {
   deprecated: '<Badge type="danger" text="deprecated" />',
 }
 
-/** Language of signature code blocks, and of examples written without a code fence. */
+/** Prefixes of the headings of declarations, by kind. */
+export const PREFIXES = new Map<DocsEntry['kind'], string>([
+  ['class', 'Class'],
+  ['interface', 'Interface'],
+  ['enum', 'Enum'],
+  ['namespace', 'Namespace'],
+])
+
+/**
+ * Heading levels of entries, independent of the headings of the page; headings in the
+ * documentation of an entry are placed below it.
+ * - `section`: declarations and top-level entries, and the groups of the members of a flat
+ *   directive;
+ * - `member`: other members, including those listed by the directive of their declaration.
+ */
+export const LEVELS = { section: 2, member: 3 }
+
+/** Language of examples written without a code fence. */
 export const CODE_LANG = 'ts'
 
-/** An event declared on an `Events` interface, which is dispatched rather than called. */
-export function isEvent(entry: DocsEntry) {
-  return !!entry.doc?.mode || /(?:^|\.)Events#/.test(entry.path)
+/**
+ * Names of the instances of classes and interfaces whose conventional name is not the class
+ * name in camel case.
+ */
+export const INSTANCE_NAMES: Record<string, string> = {
+  Context: 'ctx',
+}
+
+/** The name of an instance of a class or interface, such as `fiber` for `Fiber`. */
+export function instanceName(owner: string) {
+  if (INSTANCE_NAMES[owner]) return INSTANCE_NAMES[owner]
+  // A leading acronym is lowercased as a whole, such as `HTTPServer` → `httpServer`.
+  const acronym = owner.match(/^[A-Z]+(?=[A-Z][a-z]|$)/)?.[0]
+  const head = acronym && acronym.length > 1 ? acronym : owner[0]
+  return head.toLowerCase() + owner.slice(head.length)
+}
+
+/** Formats a member name after its owner: `.name`, or `[name]` for literal and computed names. */
+function member(name: string) {
+  if (name.startsWith('[')) return name
+  if (/^["']/.test(name)) return `[${name}]`
+  return '.' + name
 }
 
 /**
- * The name of an entry in its heading and in autolinks:
- * - constructors: `new <Class>()`;
- * - events: the path, such as `Events#"cli/error"`;
- * - functions and methods: the path followed by `()`, such as `Context#use()`;
- * - others: the path, with `#` before instance members and `.` before static members.
+ * The name of a path without parameters:
+ * - instance members follow the instance name of their owner, such as `fiber.ctx`, `ctx.use`
+ *   and `ctx["std:cli"]`; a call signature is the instance name itself, such as `http`;
+ * - static members follow the owner path, such as `Service.init` and `FsError[Symbol.hasInstance]`;
+ * - constructors and construct signatures are `new <owner path>`, such as `new Cli`.
+ */
+function pathName(path: string, constructor = false) {
+  const parts = splitPath(path)
+  const last = parts[parts.length - 1]
+  const owner = path.slice(0, path.length - last.sep.length - last.name.length)
+  if (constructor || (last.sep === '#' && last.name === 'new()')) return `new ${owner}`
+  if (last.sep === '#') {
+    const base = instanceName(parts[parts.length - 2].name)
+    return last.name === '()' ? base : base + member(last.name)
+  }
+  if (last.sep === '.') return owner + member(last.name)
+  return last.name
+}
+
+/** The name of an entry without parameters (see {@link pathName}), and whether the entry is called (see {@link isCalled}). */
+function entryName(entry: DocsEntry) {
+  const name = pathName(entry.path, entry.kind === 'constructor')
+  return { name, called: name.startsWith('new ') || isCalled(entry) }
+}
+
+/** Formats the parameters of a call in a heading, such as `setup, label?` or `...args`. */
+function paramList(params: Param[]) {
+  return params.map(param => `${param.rest ? '...' : ''}${param.name}${param.optional ? '?' : ''}`).join(', ')
+}
+
+/**
+ * The name of an entry in the outline and in autolinks:
+ * - called entries: the name followed by `()`, such as `ctx.use()` and `new Cli()`;
+ * - others: the name, such as `fiber.ctx` and `Service.init`.
  */
 export function displayName(entry: DocsEntry) {
-  if (entry.kind === 'constructor') return `new ${entry.path.replace(/#constructor$/, '')}()`
-  if (isEvent(entry)) return entry.path
-  if (entry.kind === 'function' || entry.kind === 'method') return `${entry.path}()`
-  return entry.path
+  const { name, called } = entryName(entry)
+  return called ? name + '()' : name
+}
+
+/** The name of a call with its parameters, such as `ctx.effect(execute, label?)`. */
+function callName(entry: DocsEntry, shape: CallShape) {
+  return `${entryName(entry).name}(${paramList(shape.params)})`
 }
 
 /** Formats text as an inline code span. */
@@ -56,10 +133,29 @@ export function codeBlock(code: string, lang = CODE_LANG) {
   return `${fence}${lang}\n${code}\n${fence}`
 }
 
-/** The heading line of an entry, with its badge and explicit anchor. */
+/** Escapes the characters of plain text that Markdown or Vue templates would interpret. */
+function escapeText(text: string) {
+  return text.replace(/[\\`*_[\]<>&|~{}]/g, '\\$&')
+}
+
+/**
+ * The heading line of an entry, with its badge and explicit anchor.
+ * - The heading of a declaration starts with the prefix of its kind, such as `Class: Fiber`.
+ * - The heading of a called entry shows the parameters of its first signature, which the
+ *   outline omits, such as `ctx.effect(execute, label?)` shown as `ctx.effect()` in the outline.
+ */
 export function renderHeading(entry: DocsEntry, level: number) {
   const badge = BADGES[entry.stability]
-  return `${'#'.repeat(level)} ${inlineCode(displayName(entry))}${badge ? ' ' + badge : ''} {#${entryAnchor(entry.id)}}`
+  const { name, called } = entryName(entry)
+  const prefix = PREFIXES.get(entry.kind)
+  let title = (prefix ? prefix + ': ' : '') + escapeText(name)
+  if (called) {
+    const shape = primaryShape(entry)
+    const params = shape?.kind === 'call' ? paramList(shape.params) : ''
+    // The outline omits elements of the class `ignore-header` among the children of a heading.
+    title += params ? `(<span class="ignore-header">${escapeText(params)}</span>)` : '()'
+  }
+  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''} {#${entryAnchor(entry.id)}}`
 }
 
 /**
@@ -99,18 +195,22 @@ function container(type: string, title: string, content: string) {
  * remarks, parameters, return value, dispatch mode, examples, `@see` references, other tags.
  *
  * @param level - heading level of the entry; headings in the text are placed below it
+ * @param typed - whether the parameters and the return value are rendered with the types of
+ *   the signatures (see {@link renderShape}) and are therefore omitted
+ * @param details - blocks placed after the remarks, such as the members of an enum
  */
-export function renderDoc(doc: ApiDoc, level: number): string[] {
-  const text = (value: string) => shiftHeadings(value.trim(), Math.min(6, level + 1))
+export function renderDoc(doc: ApiDoc, level: number, typed = false, details: string[] = []): string[] {
+  const text = docText(level)
   const blocks: string[] = []
   if (doc.deprecated) blocks.push(container('warning', LABELS.deprecated, text(doc.deprecated)))
   if (doc.summary) blocks.push(text(doc.summary))
   if (doc.remarks) blocks.push(text(doc.remarks))
-  if (doc.params?.length) {
+  blocks.push(...details)
+  if (doc.params?.length && !typed) {
     blocks.push(`**${LABELS.parameters}**`)
     blocks.push(doc.params.map(param => listItem(`${inlineCode(param.name)} — ${text(param.text)}`)).join('\n'))
   }
-  if (doc.returns) blocks.push(`**${LABELS.returns}:** ${text(doc.returns)}`)
+  if (doc.returns && !typed) blocks.push(`**${capitalize(LABELS.returns)}:** ${text(doc.returns)}`)
   if (doc.mode) blocks.push(`**${LABELS.mode}:** ${inlineCode(doc.mode)}`)
   if (doc.examples?.length) {
     blocks.push(`**${doc.examples.length > 1 ? LABELS.examples : LABELS.example}**`)
@@ -130,6 +230,76 @@ export function renderDoc(doc: ApiDoc, level: number): string[] {
   return blocks
 }
 
+/** Formats documentation text placed below a heading of the given level. */
+function docText(level: number) {
+  return (value: string) => shiftHeadings(value.trim(), Math.min(6, level + 1))
+}
+
+/** A list item of a labeled value: `label: \`type\` text`, omitting the absent parts. */
+function typeItem(label: string, type: string | undefined, text: string | undefined) {
+  return listItem([label, type && inlineCode(type), text].filter(Boolean).join(' '))
+}
+
+/**
+ * Renders the parameters of a call as list items, such as `**label:** \`string\` text`, with
+ * the documentation of each parameter. A documented parameter `a.b` is nested below the
+ * parameter `a`. The documented parameters shown are removed from `docs`.
+ */
+function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: string) => string) {
+  const item = (name: string, type: string | undefined, prefix: string): string => {
+    const path = prefix + name
+    const own = [...docs].find(doc => doc.name === path)
+    if (own) docs.delete(own)
+    const children = [...docs]
+      .filter(doc => doc.name.startsWith(path + '.') && !doc.name.slice(path.length + 1).includes('.'))
+      .map(doc => item(doc.name.slice(path.length + 1), undefined, path + '.'))
+    const head = typeItem(`**${escapeText(name)}:**`, type, own && text(own.text))
+    return children.length ? head + '\n' + children.map(child => child.replace(/^/gm, '  ')).join('\n') : head
+  }
+  return params.map(param => item(param.name, param.type, ''))
+}
+
+/**
+ * Renders the types of a signature as a list, with the documentation of its parameters and
+ * return value for a call:
+ * - calls: the parameters (see {@link renderParams}), then `returns:` with the return type,
+ *   which is omitted for constructors and for `void` without documentation;
+ * - values and type aliases: `type:` with the type;
+ * - classes and interfaces: `extends:` and `implements:` with the heritage clauses;
+ * - enums of catalogs without their members (see {@link renderEnumMembers}): `members:` with
+ *   the members of the signature.
+ *
+ * Returns an empty string when the signature provides no type.
+ *
+ * @param docs - the documented parameters not shown yet, of which the shown ones are removed
+ * @param returns - the documentation of the return value to show
+ */
+export function renderShape(entry: DocsEntry, shape: Shape | undefined, level: number, docs = new Set<ApiDocParam>(), returns?: string) {
+  const text = docText(level)
+  const codes = (list: string[]) => list.map(inlineCode).join(', ')
+  const items: string[] = []
+  switch (shape?.kind) {
+    case 'call': {
+      items.push(...renderParams(shape.params, docs, text))
+      const type = entry.kind === 'constructor' || (shape.returns === 'void' && !returns) ? undefined : shape.returns
+      if (type || returns) items.push(typeItem(`${LABELS.returns}:`, type, returns && text(returns)))
+      break
+    }
+    case 'value':
+    case 'alias':
+      if (shape.type) items.push(typeItem(`${LABELS.type}:`, shape.type, undefined))
+      break
+    case 'declaration':
+      if (shape.extends.length) items.push(listItem(`${LABELS.extends}: ${codes(shape.extends)}`))
+      if (shape.implements.length) items.push(listItem(`${LABELS.implements}: ${codes(shape.implements)}`))
+      break
+    case 'enum':
+      if (!entry.members && shape.members.length) items.push(listItem(`${LABELS.members}: ${codes(shape.members)}`))
+      break
+  }
+  return items.join('\n')
+}
+
 export interface SignatureGroup {
   signatures: string[]
   doc?: ApiDoc
@@ -137,7 +307,7 @@ export interface SignatureGroup {
 
 /**
  * Groups the signatures of an entry with their documentation.
- * - Without overloads, the signature lines form one group with the entry's documentation.
+ * - Without overloads, the signature forms one group with the entry's documentation.
  * - With overloads, each documented overload starts a group, and the undocumented overloads
  *   following it share its documentation (a shared contract is documented on its first
  *   overload). Undocumented overloads before the first documented one form a group without
@@ -148,7 +318,7 @@ export interface SignatureGroup {
 export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
   const overloads = entry.overloads ?? []
   if (!overloads.some(overload => overload.doc)) {
-    const signatures = overloads.length ? overloads.map(overload => overload.signature) : entry.signature.split('\n')
+    const signatures = overloads.length ? overloads.map(overload => overload.signature) : [entry.signature]
     return [{ signatures, doc: entry.doc }]
   }
   const groups: SignatureGroup[] = []
@@ -160,14 +330,92 @@ export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
 }
 
 /**
- * Renders an entry: the heading, then for each signature group its signatures in one code
- * block followed by its documentation.
+ * Renders the members of an enum as a list of their names, explicit values and documentation,
+ * such as `**ACTIVE:** \`'active'\` text`. Deprecated members and members tagged `@hidden` are
+ * omitted, and experimental members carry their badge.
  */
-export function renderEntry(entry: DocsEntry, level: number) {
-  const blocks = [renderHeading(entry, level)]
-  for (const group of signatureGroups(entry)) {
-    blocks.push(codeBlock(group.signatures.join('\n')))
-    if (group.doc) blocks.push(...renderDoc(group.doc, level))
+export function renderEnumMembers(entry: DocsEntry, level: number) {
+  const text = docText(level)
+  const items = (entry.members ?? []).filter(member => member.stability !== 'deprecated' && !member.hidden).map(member => {
+    const badge = member.stability === 'experimental' ? ' ' + BADGES.experimental : ''
+    const doc = member.doc && [member.doc.summary, member.doc.remarks].filter(Boolean).map(value => text(value!)).join('\n\n')
+    return typeItem(`**${escapeText(member.name)}:**${badge}`, member.value, doc || undefined)
+  })
+  return items.join('\n')
+}
+
+/**
+ * Renders an entry: the heading, then for each signature group the types of its signatures
+ * (see {@link renderShape}) followed by its documentation.
+ * - When the entry has several call signatures, the types of each one follow a paragraph of
+ *   its name with parameters, such as `` `ctx.timeout(delay)` ``. A list would merge with a
+ *   list that ends the documentation of the previous group.
+ * - The documentation of a parameter is shown on the first signature of the group with that
+ *   parameter, and the documentation of the return value on the first signature. Documented
+ *   parameters of no signature follow the types of the last signature.
+ * - The members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
+ *
+ * @param heading - whether the heading is rendered; a flat directive renders the declaration
+ *   that is the subject of the page without it
+ */
+export function renderEntry(entry: DocsEntry, level: number, heading = true) {
+  const blocks = heading ? [renderHeading(entry, level)] : []
+  const groups = signatureGroups(entry)
+  const several = groups.reduce((count, group) => count + group.signatures.length, 0) > 1
+  const text = docText(level)
+  const members = renderEnumMembers(entry, level)
+  for (const group of groups) {
+    const shapes = group.signatures.map(signature => parseSignature(entry, signature))
+    const typed = shapes.every(shape => shape?.kind === 'call')
+    const docs = new Set(typed ? group.doc?.params : [])
+    const items = shapes.map((shape, index) => {
+      let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined)
+      if (index === shapes.length - 1 && docs.size) {
+        const rest = [...docs].map(doc => typeItem(`**${escapeText(doc.name)}:**`, undefined, text(doc.text)))
+        list = [list, ...rest].filter(Boolean).join('\n')
+      }
+      if (!several || shape?.kind !== 'call') return list
+      return inlineCode(callName(entry, shape)) + (list ? '\n\n' + list : '')
+    }).filter(Boolean)
+    blocks.push(...items)
+    if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : []))
+    else if (members) blocks.push(members)
   }
   return blocks.join('\n\n')
+}
+
+/** The heading level of the entry of a directive (see {@link LEVELS}). */
+export function entryLevel(entry: DocsEntry) {
+  return isDeclaration(entry) || !/[#.]/.test(entry.path) ? LEVELS.section : LEVELS.member
+}
+
+/**
+ * Renders the entry of a directive, followed by the hand-written body of the directive and by
+ * the members that the directive lists (see {@link listedMembers}):
+ * - a directive renders the entry at its level (see {@link entryLevel}) and the members below it;
+ * - a flat directive of a declaration renders the declaration without a heading, and the
+ *   members under the headings `Static Members` (with the constructor), `Instance Properties`
+ *   and `Instance Methods`, each omitted without members.
+ *
+ * @param members - the members in the order of the documentation
+ */
+export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string) {
+  flat &&= isDeclaration(entry)
+  const level = entryLevel(entry)
+  const blocks = [renderEntry(entry, level, !flat), body]
+  const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member))
+  if (!flat) {
+    blocks.push(...render(members))
+  } else {
+    const sections = [
+      { label: LABELS.static, groups: ['constructor', 'static'] },
+      { label: LABELS.property, groups: ['property'] },
+      { label: LABELS.method, groups: ['method'] },
+    ]
+    for (const { label, groups } of sections) {
+      const list = members.filter(member => groups.includes(memberGroup(member)))
+      if (list.length) blocks.push(`${'#'.repeat(LEVELS.section)} ${label}`, ...render(list))
+    }
+  }
+  return blocks.filter(Boolean).join('\n\n')
 }
