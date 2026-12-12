@@ -92,7 +92,7 @@ describe('types', () => {
     assert.equal(renderEntry(entry('a:Config#check', { kind: 'property', signature: 'check?: (() => boolean) | undefined' }), 3),
       '### config.check() {#a-config-check}\n\n- returns: `boolean`')
     assert.equal(renderEntry(entry('a:f', { kind: 'function', signature: 'function f(check?: (() => boolean) | undefined): void' }), 2),
-      '## f(<span class="ignore-header">check?</span>) {#a-f}\n\n- **check:** `() => boolean`')
+      '## f(<span class="ignore-header">check?</span>) {#a-f}\n\n- `check`: `() => boolean`')
     assert.equal(renderEntry(entry('a:X', { kind: 'variable', signature: 'const X: {\n  readonly name: "x";\n}\nnamespace' }), 2), '## X {#a-x}\n\n- type: `{ readonly name: "x"; }`')
     assert.equal(renderEntry(entry('a:E.Code', { kind: 'variable', signature: 'const Code: {\n  readonly A: "a";\n}\ntype Code = keyof typeof Code;' }), 3),
       '### E.Code {#a-e.code}\n\n- type: `{ readonly A: "a"; }`')
@@ -111,20 +111,20 @@ describe('types', () => {
     assert.equal(text, [
       '## x.f(<span class="ignore-header">cb, options?, ...rest</span>) {#a-x-f}',
       [
-        '- **cb:** `(value: T) => void` the callback.',
-        '- **options:** `Options`',
-        '  - **timeout:** timeout',
+        '- `cb`: `(value: T) => void` the callback.',
+        '- `options`: `Options`',
+        '  - `timeout`: timeout',
         '    in ms.',
-        '- **rest:** `[a: 1, b: 2]`',
+        '- `rest`: `[a: 1, b: 2]`',
         '- returns: `Promise<T>` the result.',
-        '- **other:** other.',
+        '- `other`: other.',
       ].join('\n'),
       'Summary.',
     ].join('\n\n'))
   })
 
   test('void return values without documentation and return values of constructors are omitted', () => {
-    assert.equal(renderEntry(entry('a:f', { kind: 'function', signature: 'function f(a: A): void' }), 2), '## f(<span class="ignore-header">a</span>) {#a-f}\n\n- **a:** `A`')
+    assert.equal(renderEntry(entry('a:f', { kind: 'function', signature: 'function f(a: A): void' }), 2), '## f(<span class="ignore-header">a</span>) {#a-f}\n\n- `a`: `A`')
     assert.equal(renderEntry(entry('a:C#constructor', { kind: 'constructor', signature: 'constructor(): C' }), 2), '## new C() {#a-c-constructor}')
   })
 
@@ -176,9 +176,9 @@ describe('types', () => {
       '## Enum: E {#a-e}',
       'An enum.',
       [
-        '- <span id="a-e.a"></span>**A:** First\n  line.',
-        `- <span id="a-e.b"></span>**B:** <Badge type="warning" text="experimental" /> \`'b'\``,
-        '- <span id="a-e.d"></span>**D:**',
+        '- `A`: First\n  line. {#a-e.a}',
+        `- \`B\`: <Badge type="warning" text="experimental" /> \`'b'\` {#a-e.b}`,
+        '- `D` {#a-e.d}',
       ].join('\n'),
       '**See also**',
       '- x',
@@ -210,7 +210,7 @@ describe('documentation', () => {
       tags: [{ name: 'throws', text: '`TypeError` on failure.' }, { name: 'sealed', text: '' }],
     }, 3)
     assert.deepEqual(blocks, [
-      '::: warning Deprecated\nUse `x` instead.\n:::',
+      '::: danger Deprecated\nUse `x` instead.\n:::',
       'Summary.',
       'Remarks.',
       '**Parameters**',
@@ -236,7 +236,7 @@ describe('documentation', () => {
 
   test('code fences and containers are longer than their content', () => {
     const [warning] = renderDoc({ deprecated: 'See\n::: tip\nx\n:::' }, 2)
-    assert.equal(warning, ':::: warning Deprecated\nSee\n::: tip\nx\n:::\n::::')
+    assert.equal(warning, ':::: danger Deprecated\nSee\n::: tip\nx\n:::\n::::')
     const [example] = renderDoc({ examples: ['f(): ```'] }, 2).slice(1)
     assert.equal(example, '````ts\nf(): ```\n````')
   })
@@ -302,9 +302,9 @@ describe('overloads', () => {
     assert.equal(text, [
       '## x.f(<span class="ignore-header">a, b?</span>) {#a-x-f}',
       '`x.f(a, b?)`',
-      '- **a:** `A` first.\n- **b:** `B` second.',
+      '- `a`: `A` first.\n- `b`: `B` second.',
       '`x.f(b)`',
-      '- **b:** `C`\n- returns: `R`',
+      '- `b`: `C`\n- returns: `R`',
       'One.',
     ].join('\n\n'))
   })
@@ -319,10 +319,10 @@ describe('overloads', () => {
     }), 2)
     assert.equal(text, [
       '## x.f(<span class="ignore-header">a</span>) {#a-x-f}',
-      '- **a:** `A`',
+      '- `a`: `A`',
       'One.',
       '## x.f() {#a-x-f-1 .ignore-header}',
-      '::: warning Deprecated\nOld.\n:::',
+      '::: danger Deprecated\nOld.\n:::',
       'Two.',
     ].join('\n\n'))
   })

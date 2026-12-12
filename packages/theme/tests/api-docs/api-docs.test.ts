@@ -284,7 +284,7 @@ describe('members', () => {
     assert.deepEqual(errors, [])
     assert.match(text, /- type: <span class="api-type" v-pre>\[Context\]\(<doc:cordis\/reference\/context\.md#m-context>\)<\/span>/)
     // `Other` is placed by no directive, so it is not a link.
-    assert.match(text, /- \*\*state:\*\* <span class="api-type" v-pre>\[State\]\(<#m-state>\)<\/span>\n- returns: `Other`/)
+    assert.match(text, /- `state`: <span class="api-type" v-pre>\[State\]\(<#m-state>\)<\/span>\n- returns: `Other`/)
   })
 
   test('a member of an enum is linked to its item in the members of the enum', () => {
@@ -333,7 +333,7 @@ describe('mixins', () => {
     const { text, errors } = expandApiDocs(page, 'timer.md', ctx)
     assert.deepEqual(errors, [])
     assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n- see: \[`ctx\.sleep\(\)`\]\(<#m-context-sleep>\)\n/)
-    assert.match(text, /### ctx\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-context-sleep\}\n\n- \*\*ms:\*\* `number`\n\nSleep\./)
+    assert.match(text, /### ctx\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-context-sleep\}\n\n- `ms`: `number`\n\nSleep\./)
     // `@rename` changes the name, but not the anchor.
     assert.match(text, /### ctx\.std\.timer \{#m-context-std_timer\}/)
   })
@@ -362,7 +362,7 @@ describe('mixins', () => {
   test('an entry whose mixins are not placed is documented', () => {
     const page = '::: api m:Timer\n:::\n'
     const { text } = expandApiDocs(page, 'timer.md', context(entries, { 'timer.md': page }))
-    assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n- \*\*ms:\*\* `number`\n\nSleep\./)
+    assert.match(text, /### timer\.sleep\(<span class="ignore-header">ms<\/span>\) \{#m-timer-sleep\}\n\n- `ms`: `number`\n\nSleep\./)
   })
 })
 

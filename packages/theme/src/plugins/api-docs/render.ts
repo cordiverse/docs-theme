@@ -277,7 +277,7 @@ function container(type: string, title: string, content: string) {
 export function renderDoc(doc: ApiDoc, level: number, typed = false, details: string[] = []): string[] {
   const text = docText(level)
   const blocks: string[] = []
-  if (doc.deprecated) blocks.push(container('warning', LABELS.deprecated, text(doc.deprecated)))
+  if (doc.deprecated) blocks.push(container('danger', LABELS.deprecated, text(doc.deprecated)))
   if (doc.summary) blocks.push(text(doc.summary))
   if (doc.remarks) blocks.push(text(doc.remarks))
   blocks.push(...details)
@@ -364,7 +364,7 @@ export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolea
 }
 
 /**
- * Renders the parameters of a call as list items, such as `**label:** \`string\` text`, with
+ * Renders the parameters of a call as list items, such as `` `label`: `string` text ``, with
  * the documentation of each parameter. A documented parameter `a.b` is nested below the
  * parameter `a`. The documented parameters shown are removed from `docs`.
  */
@@ -376,7 +376,7 @@ function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: str
     const children = [...docs]
       .filter(doc => doc.name.startsWith(path + '.') && !doc.name.slice(path.length + 1).includes('.'))
       .map(doc => item(doc.name.slice(path.length + 1), undefined, path + '.'))
-    const head = typeItem(`**${escapeText(name)}:**`, type && format(type), own && text(own.text))
+    const head = typeItem(`${inlineCode(name)}:`, type && format(type), own && text(own.text))
     return children.length ? head + '\n' + children.map(child => child.replace(/^/gm, '  ')).join('\n') : head
   }
   return params.map(param => item(param.name, param.type, ''))
@@ -456,17 +456,21 @@ export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
 
 /**
  * Renders the members of an enum as a list of their names, explicit values and documentation,
- * such as `**ACTIVE:** \`'active'\` text`. Each item starts with the anchor of the member, such
- * as `cordis-fiberstate.active` for `cordis:FiberState.ACTIVE`. Deprecated members and members
- * tagged `@hidden` are omitted, and experimental members carry their badge.
+ * such as `` `ACTIVE`: `'active'` text ``. Each item has the anchor of the member as its `id`,
+ * such as `cordis-fiberstate.active` for `cordis:FiberState.ACTIVE`, written as an attribute
+ * `{#<anchor>}` at the end of its first paragraph, which applies to the list item. Deprecated
+ * members and members tagged `@hidden` are omitted, and experimental members carry their badge.
  */
 export function renderEnumMembers(entry: DocsEntry, level: number) {
   const text = docText(level)
   const items = (entry.members ?? []).filter(member => !member.deprecated && !member.hidden).map(member => {
     const badge = member.stability === 'experimental' ? ' ' + BADGES.experimental : ''
     const doc = member.doc && [member.doc.summary, member.doc.remarks].filter(Boolean).map(value => text(value!)).join('\n\n')
-    const anchor = `<span id="${entryAnchor(`${entry.id}.${member.name}`)}"></span>`
-    return typeItem(`${anchor}**${escapeText(member.name)}:**${badge}`, member.value && inlineCode(member.value), doc || undefined)
+    const label = inlineCode(member.name) + (member.value || doc ? ':' : '') + badge
+    const item = typeItem(label, member.value && inlineCode(member.value), doc || undefined)
+    const attrs = ` {#${entryAnchor(`${entry.id}.${member.name}`)}}`
+    const end = item.indexOf('\n\n')
+    return end < 0 ? item + attrs : item.slice(0, end) + attrs + item.slice(end)
   })
   return items.join('\n')
 }
@@ -537,7 +541,7 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
   const blocks = shapes.map((shape, index) => {
     let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format)
     if (index === shapes.length - 1 && docs.size) {
-      const rest = [...docs].map(doc => typeItem(`**${escapeText(doc.name)}:**`, undefined, text(doc.text)))
+      const rest = [...docs].map(doc => typeItem(`${inlineCode(doc.name)}:`, undefined, text(doc.text)))
       list = [list, ...rest].filter(Boolean).join('\n')
     }
     if (shapes.length < 2 || shape?.kind !== 'call') return list
