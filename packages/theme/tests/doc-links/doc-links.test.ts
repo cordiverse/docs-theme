@@ -137,12 +137,13 @@ describe('VitePress renderer', () => {
           deadLinks(md, { srcDir, urls: new Set(['/guide/cordis', '/guide/webui/market']) })
         },
       })
-      const input = '---\ndescription: Market\nsidebarTitle: Short\n---\n\n# Market `plugin`\n\n[guide](doc:cordis/guide/index.md)\n'
+      const input = '---\ndescription: Market\nsidebarTitle: Short\n---\n\n# Market `plugin`\n\n[guide](doc:cordis/guide/index.md)\n\n## Install `x`\n\n### Detail {#custom}\n'
       const page = parsePage(md, input, 'guide/webui/market.md', srcDir)
       assert.equal(page.h1, 'Market plugin')
       assert.equal(page.sidebarTitle, 'Short')
       assert.equal(page.description, 'Market')
       assert.deepEqual(page.links, [{ href: '../cordis/index.md', text: 'guide', line: 8 }])
+      assert.deepEqual([...page.headings!], [['install-x', 'Install x'], ['custom', 'Detail']])
       const html = await md.renderAsync(input, { path: join(srcDir, 'guide/webui/market.md'), relativePath: 'guide/webui/market.md' })
       assert.match(html, /<a href="(\.\/)?\.\.\/cordis\/">/)
       const dead = await md.renderAsync('[gone](doc:cordis/guide/gone.md)', { realPath: join(srcDir, 'guide/webui/market.md') })

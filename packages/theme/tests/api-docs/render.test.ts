@@ -337,19 +337,21 @@ describe('overloads', () => {
 })
 
 describe('public URL', () => {
-  const title = (path: string) => path === '/guide/effects' ? 'Effects' : undefined
+  const title = (path: string, hash?: string) => path !== '/guide/effects' ? undefined : hash === undefined ? 'Effects' : hash === 'cleanup' ? 'Cleanup' : undefined
 
   test('links to pages at the public URL become links to site paths', () => {
     const text = [
       '<https://cordis.dev/guide/effects> for details',
       '[Effects](https://cordis.dev/guide/effects#cleanup)',
       '<https://cordis.dev/guide/other?x=1>',
+      '<https://cordis.dev/guide/effects#cleanup> <https://cordis.dev/guide/effects#missing>',
       '<https://cordis.dev.example.com/guide> `https://cordis.dev/code`',
     ].join('\n')
     assert.equal(internalizeLinks(text, 'https://cordis.dev', title), [
       '[Effects](</guide/effects>) for details',
       '[Effects](/guide/effects#cleanup)',
       '[/guide/other](</guide/other?x=1>)',
+      '[Cleanup](</guide/effects#cleanup>) [Effects](</guide/effects#missing>)',
       '<https://cordis.dev.example.com/guide> `https://cordis.dev/code`',
     ].join('\n'))
   })

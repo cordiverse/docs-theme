@@ -69,8 +69,8 @@ export interface LinkContext {
   mounts: MountTable
   /** The URL at which the site is published, without a trailing slash, whose links in references are internalized. */
   publicUrl?: string
-  /** The title of the page at a site path, if any. */
-  pageTitle?: (path: string) => string | undefined
+  /** The title of the page at a site path, or of its heading with a hash (without `#`), if any. */
+  pageTitle?: (path: string, hash?: string) => string | undefined
 }
 
 export interface LinkError {

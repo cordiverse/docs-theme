@@ -52,14 +52,22 @@ export function defineSite(root: string) {
 
   // Source transforms shared by the HTML pages and the Markdown output, see `Stage`.
   const pipeline = new SourcePipeline({ srcDir })
-  // References to pages at the public URL of the site are labeled with the titles of the pages.
-  const titles = new WeakMap<object, Map<string, string>>()
-  const pageTitle = (path: string) => {
+  // References to pages at the public URL of the site are labeled with the titles of the pages,
+  // or with the headings of their hashes, which VitePress slugifies like the heading ids.
+  const files = new WeakMap<object, Map<string, string>>()
+  const pageTitle = (path: string, hash?: string) => {
     const graph = pageGraph.current()
     if (!graph) return
-    let byUrl = titles.get(graph)
-    if (!byUrl) titles.set(graph, byUrl = new Map([...graph.titles].map(([file, title]) => [fileToUrl(file), title])))
-    return byUrl.get(canonicalize(path))
+    let byUrl = files.get(graph)
+    if (!byUrl) files.set(graph, byUrl = new Map([...graph.titles.keys()].map(file => [fileToUrl(file), file])))
+    const file = byUrl.get(canonicalize(path))
+    if (!file) return
+    if (hash === undefined) return graph.titles.get(file)
+    let id = hash
+    try {
+      id = decodeURIComponent(hash)
+    } catch {}
+    return graph.headings.get(file)?.get(slugify(id))
   }
   const apiDocs = createApiDocs({ srcDir, sources, mounts, publicUrl: layout.publicUrl, pageTitle })
   pipeline.register(apiDocs.transform)

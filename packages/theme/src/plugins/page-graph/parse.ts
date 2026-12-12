@@ -30,11 +30,15 @@ export function parsePage(md: MarkdownIt, source: string, file: string, srcDir: 
   const offset = typeof content === 'string' ? source.split('\n').length - content.split('\n').length : 0
 
   let h1 = ''
+  const headings = new Map<string, string>()
   const links: RawLink[] = []
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]
     if (!h1 && token.type === 'heading_open' && token.tag === 'h1') {
       h1 = textOf(tokens[i + 1]?.children ?? [])
+    } else if (token.type === 'heading_open' && token.tag !== 'h1') {
+      const id = token.attrGet('id')
+      if (id && !headings.has(id)) headings.set(id, textOf(tokens[i + 1]?.children ?? []))
     }
     if (token.type !== 'inline' || !token.children) continue
     const line = token.map ? token.map[0] + 1 + offset : undefined
@@ -56,5 +60,6 @@ export function parsePage(md: MarkdownIt, source: string, file: string, srcDir: 
     sidebarTitle: stringField(frontmatter.sidebarTitle),
     description: stringField(frontmatter.description),
     links,
+    headings,
   }
 }

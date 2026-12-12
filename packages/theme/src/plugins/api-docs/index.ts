@@ -16,8 +16,8 @@ export interface ApiDocsOptions {
   mounts: MountTable
   /** The URL at which the site is published, without a trailing slash (see {@link LinkContext.publicUrl}). */
   publicUrl?: string
-  /** The title of the page at a site path, if any (see {@link LinkContext.pageTitle}). */
-  pageTitle?: (path: string) => string | undefined
+  /** The title of the page at a site path or of its heading, if any (see {@link LinkContext.pageTitle}). */
+  pageTitle?: (path: string, hash?: string) => string | undefined
   /**
    * Called in dev after a catalog or a directive changes and the affected pages are reloaded,
    * such as to rebuild the page graph, whose links include the expanded API links.

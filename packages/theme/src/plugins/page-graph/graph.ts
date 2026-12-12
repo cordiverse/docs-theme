@@ -15,6 +15,8 @@ export interface RawLink {
 
 export interface ParsedPage extends PageInfo {
   links: RawLink[]
+  /** The text of the headings below the title, by id. */
+  headings?: Map<string, string>
 }
 
 /** An internal link whose target page does not exist. */
@@ -31,6 +33,8 @@ export interface Graph {
   urls: Set<string>
   /** Titles of all pages by path relative to `srcDir`. */
   titles: Map<string, string>
+  /** The text of the headings below the title of each page, by id, by path relative to `srcDir`. */
+  headings: Map<string, Map<string, string>>
   /** Internal links of each page, in tree order; dead links come last. */
   outlinks: Record<string, PageRef[]>
   /** External links of each page, by title. */
@@ -91,5 +95,6 @@ export function buildGraph(pages: ParsedPage[], layout: GraphLayout): Graph {
     external[from] = [...externalRefs.values()].sort((a, b) => a.title.localeCompare(b.title))
   }
   for (const refs of Object.values(backlinks)) refs.sort(byTreeOrder)
-  return { tree, urls, titles, outlinks, external, backlinks, dead }
+  const headings = new Map(pages.map(page => [page.file, page.headings ?? new Map<string, string>()]))
+  return { tree, urls, titles, headings, outlinks, external, backlinks, dead }
 }
