@@ -92,11 +92,21 @@ const POPUP_LANGUAGES: Record<string, string> = {
 const popupMarkdown = new MarkdownIt()
 
 /**
- * Rewrites the fence languages of popup documentation. Popups are highlighted synchronously,
- * so they may only use languages that the highlighter has loaded; the Twoslash fence itself
- * guarantees TypeScript.
+ * A JSDoc link in popup documentation. Twoslash joins the documentation parts of TypeScript
+ * with line breaks, so `{@link Fiber.isReady | ready}` becomes `\n{@link \nFiber.isReady\nready\n}\n`:
+ * the target, then the label if any, each on its own line, surrounded by the line breaks that
+ * separate the link from the adjacent text.
+ */
+const JSDOC_LINK = /\n?\{@link(?:code|plain)? \n([^\n]*)\n(?:([^\n]*)\n)?\}\n?/g
+
+/**
+ * Prepares popup documentation for rendering:
+ * - each JSDoc link becomes its label, or its target as inline code without a label;
+ * - fence languages are rewritten, as popups are highlighted synchronously and may only use
+ *   languages that the highlighter has loaded; the Twoslash fence itself guarantees TypeScript.
  */
 export function popupDocs(docs: string): string {
+  docs = docs.replace(JSDOC_LINK, (_, target: string, label?: string) => label?.trim() || '`' + target.trim() + '`')
   const lines = docs.split('\n')
   for (const token of popupMarkdown.parse(docs, {})) {
     if (token.type !== 'fence' || !token.map) continue
