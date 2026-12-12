@@ -59,12 +59,16 @@ function encodePath(path: string) {
   }).join('')
 }
 
-/** Returns an error message for each group of entry ids sharing an anchor. */
-export function findAnchorConflicts(ids: Iterable<string>) {
+/**
+ * Returns an error message for each group of entry ids sharing an anchor.
+ *
+ * @param anchors - the anchors of the headings of an entry, which are by default the anchor of
+ *   its id; an entry with a heading for each signature group has several
+ */
+export function findAnchorConflicts(ids: Iterable<string>, anchors: (id: string) => string[] = id => [entryAnchor(id)]) {
   const groups = new Map<string, string[]>()
   for (const id of ids) {
-    const anchor = entryAnchor(id)
-    groups.set(anchor, [...groups.get(anchor) ?? [], id])
+    for (const anchor of anchors(id)) groups.set(anchor, [...groups.get(anchor) ?? [], id])
   }
   return [...groups]
     .filter(([, list]) => list.length > 1)

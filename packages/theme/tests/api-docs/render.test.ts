@@ -29,6 +29,9 @@ describe('anchors', () => {
 
   test('ids sharing an anchor are reported', () => {
     assert.deepEqual(findAnchorConflicts(['a:X#"y"', 'a:X#y', 'a:X.y', 'a:x#Y']), ['API entries "a:X#"y"", "a:X#y", "a:x#Y" share the anchor "a-x-y"'])
+    // An entry with a heading for each signature group has an anchor for each one.
+    const anchors = (id: string) => id === 'a:X#f' ? ['a-x-f', 'a-x-f-1'] : [entryAnchor(id)]
+    assert.deepEqual(findAnchorConflicts(['a:X#f', 'a:X#"f-1"'], anchors), ['API entries "a:X#f", "a:X#"f-1"" share the anchor "a-x-f-1"'])
   })
 
   // A real catalog, such as `.sources/cordis/.release/api-catalog.json` of a site.
@@ -271,12 +274,25 @@ describe('overloads', () => {
     assert.deepEqual(signatureGroups(entry('a:X', { kind: 'variable', signature })), [{ signatures: [signature], doc: undefined }])
   })
 
-  test('each signature follows its name, and each group is followed by its documentation', () => {
+  test('hidden overloads are grouped and then removed', () => {
+    const groups = signatureGroups(entry('a:f', {
+      signature: [1, 2, 3, 4].map(sig).join('\n'),
+      overloads: [
+        { signature: sig(1), doc: { summary: 'One.' }, hidden: true },
+        { signature: sig(2), hidden: true },
+        { signature: sig(3) },
+        { signature: sig(4), doc: { summary: 'Two.' }, hidden: true },
+      ],
+    }))
+    assert.deepEqual(groups, [{ signatures: [sig(3)], doc: { summary: 'One.' } }])
+  })
+
+  test('the signatures of a group follow their names, and the group its documentation', () => {
     const text = renderEntry(entry('a:X#f', {
       overloads: [
         { signature: 'f(a: A, b?: B): void', doc: { summary: 'One.', params: [{ name: 'a', text: 'first.' }, { name: 'b', text: 'second.' }] } },
         { signature: 'f(b: C): R' },
-        { signature: 'f(): void', doc: { summary: 'Two.', deprecated: 'Old.' } },
+        { signature: 'f(c: C): R', hidden: true },
       ],
       doc: { summary: 'One.' },
     }), 2)
@@ -287,7 +303,22 @@ describe('overloads', () => {
       '`x.f(b)`',
       '- **b:** `C`\n- returns: `R`',
       'One.',
-      '`x.f()`',
+    ].join('\n\n'))
+  })
+
+  test('each group has a heading, which shows its parameters in the outline', () => {
+    const text = renderEntry(entry('a:X#f', {
+      overloads: [
+        { signature: 'f(a: A): void', doc: { summary: 'One.' } },
+        { signature: 'f(): void', doc: { summary: 'Two.', deprecated: 'Old.' } },
+      ],
+      doc: { summary: 'One.' },
+    }), 2)
+    assert.equal(text, [
+      '## x.f(a) {#a-x-f}',
+      '- **a:** `A`',
+      'One.',
+      '## x.f() {#a-x-f-1}',
       '::: warning Deprecated\nOld.\n:::',
       'Two.',
     ].join('\n\n'))

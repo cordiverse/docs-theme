@@ -155,24 +155,52 @@ function escapeText(text: string) {
   return text.replace(/[\\`*_[\]<>&|~{}]/g, '\\$&')
 }
 
+/** A signature group of an entry with a heading of its own (see {@link renderEntry}). */
+export interface GroupHeading {
+  /** The first signature of the group. */
+  signature: string
+  /** The index of the group among the signature groups of the entry. */
+  index: number
+}
+
+/**
+ * The anchor of the heading of a signature group (see {@link renderEntry}): the anchor of the
+ * entry for the first group, which `api:` links point to, and `<anchor>-<index>` for the
+ * others, such as `cordis-context-timeout-1`.
+ */
+export function groupAnchor(id: string, index: number) {
+  return entryAnchor(id) + (index ? `-${index}` : '')
+}
+
+/** The anchors of the headings of an entry (see {@link groupAnchor}). */
+export function headingAnchors(entry: DocsEntry) {
+  const groups = signatureGroups(entry)
+  return groups.length > 1 ? groups.map((_, index) => groupAnchor(entry.id, index)) : [entryAnchor(entry.id)]
+}
+
 /**
  * The heading line of an entry, with its badge and explicit anchor.
  * - The heading of a declaration starts with the prefix of its kind, such as `Class: Fiber`.
- * - The heading of a called entry shows the parameters of its first signature, which the
- *   outline omits, such as `ctx.effect(execute, label?)` shown as `ctx.effect()` in the outline.
+ * - The heading of a called entry shows the parameters of its first signature that is not
+ *   hidden, which the outline omits, such as `ctx.effect(execute, label?)` shown as
+ *   `ctx.effect()` in the outline.
+ * - The heading of a signature group (`group`) shows the parameters of its first signature,
+ *   also in the outline, which distinguishes the headings of the groups of an entry, and has
+ *   the anchor of the group (see {@link groupAnchor}).
  */
-export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
+export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading) {
   const badge = badges(entry)
   const { name, called } = entryName(entry, ctx)
   const prefix = PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
   if (called) {
-    const shape = primaryShape(entry)
+    const shape = group ? parseSignature(entry, group.signature) : primaryShape(entry)
     const params = shape?.kind === 'call' ? paramList(shape.params) : ''
     // The outline omits elements of the class `ignore-header` among the children of a heading.
-    title += params ? `(<span class="ignore-header">${escapeText(params)}</span>)` : '()'
+    title += !params ? '()' : group ? `(${escapeText(params)})` : `(<span class="ignore-header">${escapeText(params)}</span>)`
   }
-  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''} {#${entryAnchor(entry.id)}}`
+  const anchor = group ? groupAnchor(entry.id, group.index) : entryAnchor(entry.id)
+  return `${'#'.repeat(level)} ${title}${badge ? ' ' + badge : ''} {#${anchor}}`
 }
 
 /**
@@ -385,19 +413,20 @@ export interface SignatureGroup {
  *   documentation.
  * - When no overload is documented, all overloads form one group with the entry's
  *   documentation, which may be inherited from an overridden member.
+ *
+ * Hidden overloads are grouped like the others, so that their documentation applies to the
+ * overloads that share it, and are then removed; groups without signatures are omitted.
  */
 export function signatureGroups(entry: DocsEntry): SignatureGroup[] {
   const overloads = entry.overloads ?? []
-  if (!overloads.some(overload => overload.doc)) {
-    const signatures = overloads.length ? overloads.map(overload => overload.signature) : [entry.signature]
-    return [{ signatures, doc: entry.doc }]
-  }
+  if (!overloads.length) return [{ signatures: [entry.signature], doc: entry.doc }]
+  const shared = !overloads.some(overload => overload.doc)
   const groups: SignatureGroup[] = []
-  for (const { signature, doc } of overloads) {
-    if (doc || !groups.length) groups.push({ signatures: [signature], doc })
-    else groups.at(-1)!.signatures.push(signature)
+  for (const { signature, doc, hidden } of overloads) {
+    if (!groups.length || (!shared && doc)) groups.push({ signatures: [], doc: shared ? entry.doc : doc })
+    if (!hidden) groups.at(-1)!.signatures.push(signature)
   }
-  return groups
+  return groups.filter(group => group.signatures.length)
 }
 
 /**
@@ -418,44 +447,52 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
 }
 
 /**
- * Renders an entry: the heading, then for each signature group the types of its signatures
- * (see {@link renderShape}) followed by its documentation.
- * - When the entry has several call signatures, the types of each one follow a paragraph of
- *   its name with parameters, such as `` `ctx.timeout(delay)` ``. A list would merge with a
- *   list that ends the documentation of the previous group.
- * - The documentation of a parameter is shown on the first signature of the group with that
- *   parameter, and the documentation of the return value on the first signature. Documented
- *   parameters of no signature follow the types of the last signature.
- * - The declarations of the types expanded by the documentation of a group (`@expand`) follow
- *   the types of its signatures as code blocks.
- * - The members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
+ * Renders an entry: the heading, then the types of the signatures of each signature group (see
+ * {@link signatureGroups} and {@link renderShape}) followed by its documentation. An entry with
+ * several groups, whose signatures have distinct documentation, such as `ctx.timeout(callback,
+ * delay)` and `ctx.timeout(delay)`, renders each group under a heading of its own (see
+ * {@link renderHeading}). Within a group:
+ * - when the group has several call signatures, the types of each one follow a paragraph of
+ *   its name with parameters, such as `` `cli.command(source, desc, config?)` ``; a list would
+ *   merge with the list of the previous signature;
+ * - the documentation of a parameter is shown on the first signature with that parameter, and
+ *   the documentation of the return value on the first signature; documented parameters of no
+ *   signature follow the types of the last signature;
+ * - the declarations of the types expanded by the documentation (`@expand`) follow the types
+ *   of the signatures as code blocks;
+ * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  */
 export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
-  const format = typeFormatter(entry, ctx.linkable)
-  const blocks = [renderHeading(entry, level, ctx)]
   const groups = signatureGroups(entry)
-  const several = groups.reduce((count, group) => count + group.signatures.length, 0) > 1
-  const text = docText(level)
+  if (groups.length < 2) return [renderHeading(entry, level, ctx), ...renderGroup(entry, groups[0], level, ctx)].join('\n\n')
+  return groups.map((group, index) => {
+    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index })
+    return [heading, ...renderGroup(entry, group, level, ctx)].join('\n\n')
+  }).join('\n\n')
+}
+
+/** Renders the types and the documentation of a signature group (see {@link renderEntry}). */
+function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level: number, ctx: RenderContext) {
   const members = renderEnumMembers(entry, level)
-  for (const group of groups) {
-    const shapes = group.signatures.map(signature => parseSignature(entry, signature))
-    const typed = shapes.every(shape => shape?.kind === 'call')
-    const docs = new Set(typed ? group.doc?.params : [])
-    const items = shapes.map((shape, index) => {
-      let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format)
-      if (index === shapes.length - 1 && docs.size) {
-        const rest = [...docs].map(doc => typeItem(`**${escapeText(doc.name)}:**`, undefined, text(doc.text)))
-        list = [list, ...rest].filter(Boolean).join('\n')
-      }
-      if (!several || shape?.kind !== 'call') return list
-      return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
-    }).filter(Boolean)
-    blocks.push(...items)
-    for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
-    if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : []))
-    else if (members) blocks.push(members)
-  }
-  return blocks.join('\n\n')
+  if (!group) return members ? [members] : []
+  const format = typeFormatter(entry, ctx.linkable)
+  const text = docText(level)
+  const shapes = group.signatures.map(signature => parseSignature(entry, signature))
+  const typed = shapes.every(shape => shape?.kind === 'call')
+  const docs = new Set(typed ? group.doc?.params : [])
+  const blocks = shapes.map((shape, index) => {
+    let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format)
+    if (index === shapes.length - 1 && docs.size) {
+      const rest = [...docs].map(doc => typeItem(`**${escapeText(doc.name)}:**`, undefined, text(doc.text)))
+      list = [list, ...rest].filter(Boolean).join('\n')
+    }
+    if (shapes.length < 2 || shape?.kind !== 'call') return list
+    return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
+  }).filter(Boolean)
+  for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
+  if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : []))
+  else if (members) blocks.push(members)
+  return blocks
 }
 
 /** The heading level of the entry of a directive (see {@link LEVELS}). */

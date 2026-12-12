@@ -63,6 +63,8 @@ export interface ApiOverload {
   signature: string
   /** Omitted for overloads without their own JSDoc content. */
   doc?: ApiDoc
+  /** Whether the overload is tagged `@hidden`, which omits its signature; its documentation still applies. */
+  hidden?: boolean
 }
 
 export interface ApiEnumMember {

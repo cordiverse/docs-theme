@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { findAnchorConflicts } from './anchor.ts'
+import { headingAnchors } from './render.ts'
 import { parseCatalog, type DocsCatalog, type DocsEntry } from '@cordisjs/docs-cli'
 
 /** Path of a source's catalog relative to its content directory. */
@@ -42,7 +43,7 @@ function readCatalog(file: string): DocsCatalog | undefined {
  * - an unreadable or invalid catalog, whose entries are omitted;
  * - an entry whose key differs from its `id`, which is omitted;
  * - an id provided by several sources, of which the first source is kept;
- * - ids sharing an anchor.
+ * - ids sharing an anchor, including the anchors of the headings of signature groups.
  */
 export function loadCatalogs(sources: { id: string; dir: string }[]): Catalogs {
   const entries = new Map<string, CatalogEntry>()
@@ -70,6 +71,6 @@ export function loadCatalogs(sources: { id: string; dir: string }[]): Catalogs {
       entries.set(id, { entry, source: source.id })
     }
   }
-  errors.push(...findAnchorConflicts(entries.keys()))
+  errors.push(...findAnchorConflicts(entries.keys(), id => headingAnchors(entries.get(id)!.entry)))
   return { entries, errors }
 }

@@ -272,10 +272,10 @@ function toCall(value: ValueShape): Shape {
 }
 
 /**
- * The shape of the first signature of an entry, which determines whether the entry is called
+ * The shape of the first signature of an entry that is not hidden, which determines whether the entry is called
  * and the parameters shown in its heading. Without overloads, the signature of an entry is a
  * single signature, which may span several lines.
  */
 export function primaryShape(entry: DocsEntry) {
-  return parseSignature(entry, entry.overloads?.[0]?.signature ?? entry.signature)
+  return parseSignature(entry, entry.overloads?.find(overload => !overload.hidden)?.signature ?? entry.signature)
 }
