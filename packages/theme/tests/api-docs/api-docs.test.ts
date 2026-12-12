@@ -292,13 +292,13 @@ describe('members', () => {
     assert.deepEqual(errors.map(error => error.message), ['unknown API entry "m:State.B" in "api:m:State.B"'])
   })
 
-  test('a flat directive groups the members of a declaration under headings of the page', () => {
+  test('a flat directive renders the members of a declaration under headings of the page', () => {
     const { text, errors } = expandApiDocs(pages['cordis/reference/fiber.md'], 'cordis/reference/fiber.md', ctx)
     assert.deepEqual(errors, [])
     const headings = text.split('\n').filter(line => line.startsWith('#') || line === 'A fiber.' || line === 'Note.')
     assert.deepEqual(headings, [
+      // The page introduces the declaration, whose documentation is omitted.
       '# Fiber',
-      'A fiber.',
       'Note.',
       '## Static Members',
       '### new Fiber(<span class="ignore-header">ctx</span>) {#m-fiber-constructor}',

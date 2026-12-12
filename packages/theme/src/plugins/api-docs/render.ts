@@ -429,14 +429,10 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - The declarations of the types expanded by the documentation of a group (`@expand`) follow
  *   the types of its signatures as code blocks.
  * - The members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
- *
- * @param options.heading - whether the heading is rendered; a flat directive renders the
- *   declaration that is the subject of the page without it
  */
-export function renderEntry(entry: DocsEntry, level: number, options: RenderOptions = {}) {
-  const { heading = true } = options
-  const format = typeFormatter(entry, options.linkable)
-  const blocks = heading ? [renderHeading(entry, level, options)] : []
+export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
+  const format = typeFormatter(entry, ctx.linkable)
+  const blocks = [renderHeading(entry, level, ctx)]
   const groups = signatureGroups(entry)
   const several = groups.reduce((count, group) => count + group.signatures.length, 0) > 1
   const text = docText(level)
@@ -452,7 +448,7 @@ export function renderEntry(entry: DocsEntry, level: number, options: RenderOpti
         list = [list, ...rest].filter(Boolean).join('\n')
       }
       if (!several || shape?.kind !== 'call') return list
-      return inlineCode(callName(entry, shape, options)) + (list ? '\n\n' + list : '')
+      return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
     }).filter(Boolean)
     blocks.push(...items)
     for (const { code } of group.doc?.expands ?? []) blocks.push(codeBlock(code))
@@ -460,10 +456,6 @@ export function renderEntry(entry: DocsEntry, level: number, options: RenderOpti
     else if (members) blocks.push(members)
   }
   return blocks.join('\n\n')
-}
-
-export interface RenderOptions extends RenderContext {
-  heading?: boolean
 }
 
 /** The heading level of the entry of a directive (see {@link LEVELS}). */
@@ -475,16 +467,17 @@ export function entryLevel(entry: DocsEntry) {
  * Renders the entry of a directive, followed by the hand-written body of the directive and by
  * the members that the directive lists (see {@link listedMembers}):
  * - a directive renders the entry at its level (see {@link entryLevel}) and the members below it;
- * - a flat directive of a declaration renders the declaration without a heading, and the
- *   members under the headings `Static Members` (with the constructor), `Instance Properties`
- *   and `Instance Methods`, each omitted without members.
+ * - a flat directive of a declaration renders only the members, under the headings `Static
+ *   Members` (with the constructor), `Instance Properties` and `Instance Methods`, each omitted
+ *   without members. The declaration is the subject of the page, which introduces it, so its
+ *   heading, types and documentation are omitted.
  *
  * @param members - the members in the order of the documentation
  */
 export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string, ctx: RenderContext = {}) {
   flat &&= isDeclaration(entry)
   const level = entryLevel(entry)
-  const blocks = [renderEntry(entry, level, { ...ctx, heading: !flat }), body]
+  const blocks = [flat ? '' : renderEntry(entry, level, ctx), body]
   const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member, ctx))
   if (!flat) {
     blocks.push(...render(members))
