@@ -70,6 +70,8 @@ describe('results', () => {
     // Twoslash joins the documentation parts with line breaks.
     const parts = ['Running (', '{@link ', 'FiberState.LOADING', '`LOADING`', '}', ' or ', '{@link ', 'FiberState.ACTIVE', '}', '), see ', '{@linkcode ', 'Fiber.isReady', 'ready', '}', '.\nNext line.']
     assert.equal(popupDocs(parts.join('\n')), 'Running (`LOADING` or `FiberState.ACTIVE`), see ready.\nNext line.')
+    // An unresolved target and its label share one part.
+    assert.equal(popupDocs(['Use ', '{@link ', 'Context#effect effect', '}', ' or ', '{@link ', 'Context#use ', '}', '.'].join('\n')), 'Use effect or `Context#use`.')
   })
 
   test('popup documentation only highlights loaded languages', () => {

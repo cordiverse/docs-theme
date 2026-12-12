@@ -95,7 +95,9 @@ const popupMarkdown = new MarkdownIt()
  * A JSDoc link in popup documentation. Twoslash joins the documentation parts of TypeScript
  * with line breaks, so `{@link Fiber.isReady | ready}` becomes `\n{@link \nFiber.isReady\nready\n}\n`:
  * the target, then the label if any, each on its own line, surrounded by the line breaks that
- * separate the link from the adjacent text.
+ * separate the link from the adjacent text. A link whose target TypeScript does not resolve,
+ * such as `{@link Context#effect | effect}`, has one line with the target and the label
+ * separated by whitespace.
  */
 const JSDOC_LINK = /\n?\{@link(?:code|plain)? \n([^\n]*)\n(?:([^\n]*)\n)?\}\n?/g
 
@@ -106,7 +108,10 @@ const JSDOC_LINK = /\n?\{@link(?:code|plain)? \n([^\n]*)\n(?:([^\n]*)\n)?\}\n?/g
  *   languages that the highlighter has loaded; the Twoslash fence itself guarantees TypeScript.
  */
 export function popupDocs(docs: string): string {
-  docs = docs.replace(JSDOC_LINK, (_, target: string, label?: string) => label?.trim() || '`' + target.trim() + '`')
+  docs = docs.replace(JSDOC_LINK, (_, target: string, label?: string) => {
+    if (label === undefined) [target, label] = target.trim().split(/\s+(.*)/s)
+    return label?.trim() || '`' + target.trim() + '`'
+  })
   const lines = docs.split('\n')
   for (const token of popupMarkdown.parse(docs, {})) {
     if (token.type !== 'fence' || !token.map) continue
