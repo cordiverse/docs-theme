@@ -69,13 +69,16 @@ describe('headings', () => {
     assert.equal(name('a:FsError.[Symbol.hasInstance]'), 'FsError[Symbol.hasInstance]')
   })
 
-  test('an event is named as declared and called with the parameters of its listeners', () => {
+  test('an event is named in double quotes and called with the parameters of its listeners', () => {
     const event = (id: string, signature: string) => entry(id, { kind: 'method', event: true, signature })
     assert.equal(renderHeading(event('a:Events#"cli/error"', '"cli/error"(command: string, next: () => string): string'), 3),
       '### "cli/error"(<span class="ignore-header">command, next</span>) {#a-events-cli_error}')
     assert.equal(displayName(event('a:Events#"cli/error"', '"cli/error"(command: string): void')), '"cli/error"()')
     assert.equal(renderHeading(event('a:Fiber.Events#update', 'update(this: Fiber, config: any): void'), 3),
-      '### update(<span class="ignore-header">config</span>) {#a-fiber.events-update}')
+      '### "update"(<span class="ignore-header">config</span>) {#a-fiber.events-update}')
+    // The dispatch method follows the types of the signature.
+    const text = renderEntry(entry('a:Fiber.Events#update', { kind: 'method', event: true, signature: 'update(config: any): void', doc: { summary: 'Updated.', dispatch: 'emit' } }), 3)
+    assert.equal(text, '### "update"(<span class="ignore-header">config</span>) {#a-fiber.events-update}\n\n- `config`: `any`\n- dispatch: `emit`\n\nUpdated.')
   })
 
   test('called entries are followed by parentheses', () => {
@@ -224,7 +227,6 @@ describe('documentation', () => {
       see: ['[`Context.on`](api:cordis:Context#on)', '<https://example.com>'],
       deprecated: 'Use `x` instead.',
       examples: ['```ts\nctx.use(foo)\n```', 'ctx.use(bar)'],
-      mode: 'emitAsync',
       tags: [{ name: 'throws', text: '`TypeError` on failure.' }, { name: 'sealed', text: '' }],
     }, 3)
     assert.deepEqual(blocks, [
@@ -234,7 +236,6 @@ describe('documentation', () => {
       '**Parameters**',
       '- `options.timeout` — first line\n  second line',
       '**Returns:** the result.',
-      '**Dispatch mode:** `emitAsync`',
       '**Examples**',
       '```ts\nctx.use(foo)\n```',
       '```ts\nctx.use(bar)\n```',

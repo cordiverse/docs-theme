@@ -4,7 +4,8 @@
 /** The stability of an entry, which is independent of its deprecation. */
 export type Stability = 'stable' | 'experimental' | 'internal'
 
-export type EventMode = 'emit' | 'emitAsync' | 'bail' | 'bailAsync' | 'cascade'
+/** The method that dispatches an event, declared by `@dispatch`. */
+export type EventDispatch = 'emit' | 'emitAsync' | 'bail' | 'bailAsync' | 'cascade'
 
 export type ApiKind =
   | 'class'
@@ -43,7 +44,7 @@ export interface ApiDoc {
   /** The message of the `@deprecated` tag. */
   deprecated?: string
   examples?: string[]
-  mode?: EventMode
+  dispatch?: EventDispatch
   /** The name of the instances of a class or interface, declared by `@instance`, such as `ctx` for `Context`. */
   instance?: string
   /** The name under which an entry is shown, declared by `@rename`, which replaces the last segment of its path, such as `std.timer`. */

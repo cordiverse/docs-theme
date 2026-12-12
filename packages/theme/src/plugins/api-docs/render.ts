@@ -21,7 +21,7 @@ export const LABELS = {
   property: 'Instance Properties',
   method: 'Instance Methods',
   event: 'Events',
-  mode: 'Dispatch mode',
+  dispatch: 'dispatch',
   example: 'Example',
   examples: 'Examples',
   see: 'See',
@@ -139,12 +139,12 @@ function pathName(id: string, ctx: RenderContext, constructor = false, rename?: 
 
 /**
  * The name of an entry without parameters (see {@link pathName}), and whether the entry is
- * called (see {@link isCalled}). An event is named as declared, without its owner, such as
- * `update` and `"internal/fiber"`.
+ * called (see {@link isCalled}). An event is named by its name in double quotes, without its
+ * owner, such as `"update"` and `"internal/fiber"`, as listeners subscribe to it by the name.
  */
 function entryName(entry: DocsEntry, ctx: RenderContext) {
   const name = isEvent(entry)
-    ? splitPath(entry.path).at(-1)!.name
+    ? `"${splitPath(entry.path).at(-1)!.name.replace(/^(["'])(.*)\1$/, '$2')}"`
     : pathName(entry.id, ctx, entry.kind === 'constructor', entry.doc?.rename)
   return { name, called: name.startsWith('new ') || isCalled(entry) }
 }
@@ -297,7 +297,8 @@ function seeAlso(items: string[]) {
 
 /**
  * Renders documentation as Markdown blocks, in this order: deprecation warning, summary,
- * remarks, parameters, return value, dispatch mode, examples, `@see` references, other tags.
+ * remarks, parameters, return value, examples, `@see` references, other tags. The dispatch
+ * method of an event follows the types of its signatures (see {@link renderGroup}).
  *
  * @param level - heading level of the entry; headings in the text are placed below it
  * @param typed - whether the parameters and the return value are rendered with the types of
@@ -316,7 +317,6 @@ export function renderDoc(doc: ApiDoc, level: number, typed = false, details: st
     blocks.push(doc.params.map(param => listItem(`${inlineCode(param.name)} — ${text(param.text)}`)).join('\n'))
   }
   if (doc.returns && !typed) blocks.push(`**${capitalize(LABELS.returns)}:** ${text(doc.returns)}`)
-  if (doc.mode) blocks.push(`**${LABELS.mode}:** ${inlineCode(doc.mode)}`)
   if (doc.examples?.length) {
     blocks.push(`**${doc.examples.length > 1 ? LABELS.examples : LABELS.example}**`)
     for (const example of doc.examples) {
@@ -523,6 +523,8 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the documentation of a parameter is shown on the first signature with that parameter, and
  *   the documentation of the return value on the first signature; documented parameters of no
  *   signature follow the types of the last signature;
+ * - the dispatch method of an event (`@dispatch`) follows the types of the last signature in
+ *   their list, such as `- dispatch: \`cascade\``;
  * - the declarations of the types expanded by the documentation (`@expand`) follow the types
  *   of the signatures in one code block, separated by blank lines;
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
@@ -576,12 +578,15 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
   const shapes = group.signatures.map(signature => parseSignature(entry, signature))
   const typed = shapes.every(shape => shape?.kind === 'call')
   const docs = new Set(typed ? group.doc?.params : [])
+  const dispatch = group.doc?.dispatch ?? entry.doc?.dispatch
   const blocks = shapes.map((shape, index) => {
     let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format)
     if (index === shapes.length - 1 && docs.size) {
       const rest = [...docs].map(doc => typeItem(`${inlineCode(doc.name)}:`, undefined, text(doc.text)))
       list = [list, ...rest].filter(Boolean).join('\n')
     }
+    // The dispatch method of an event follows the types of its last signature.
+    if (index === shapes.length - 1 && dispatch) list = [list, listItem(`${LABELS.dispatch}: ${inlineCode(dispatch)}`)].filter(Boolean).join('\n')
     if (shapes.length < 2 || shape?.kind !== 'call') return list
     return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
   }).filter(Boolean)
