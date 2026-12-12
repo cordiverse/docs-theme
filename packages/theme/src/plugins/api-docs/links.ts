@@ -122,7 +122,9 @@ export function resolveApiLink(href: string, file: string, ctx: LinkContext): { 
 
 /**
  * Replaces the destinations of `api:` links in Markdown text, leaving code and other text
- * untouched. An autolink `<api:id>` becomes a link labeled with the entry's display name.
+ * untouched. An autolink `<api:id>` becomes a link labeled as inline code with:
+ * - the display name of an entry (see {@link displayName}), such as `fiber.state` and `fiber.effect()`;
+ * - the name of an enum member, such as `FAILED` for `cordis:FiberState.FAILED`.
  *
  * A link that cannot be resolved is reported and points to `#<anchor>` of its entry id on
  * the same page, labeled with the entry id for an autolink, so that the text is still rendered.
@@ -148,8 +150,8 @@ export function resolveApiLinks(text: string, file: string, ctx: LinkContext): {
     let link = destination.html ? escapeHtml(result.link) : result.link
     if (destination.automatic) {
       const item = ctx.entries.get(result.id)
-      const member = !item && enumOf(result.id, ctx.entries)
-      const label = inlineCode(item ? displayName(item.entry) : member ? result.id.slice(result.id.indexOf(':') + 1) : result.id)
+      const owner = !item && enumOf(result.id, ctx.entries)
+      const label = inlineCode(item ? displayName(item.entry) : owner ? result.id.slice(owner.id.length + 1) : result.id)
       link = `[${label}](<${link}>)`
     }
     edits.push({ start, end, text: link })

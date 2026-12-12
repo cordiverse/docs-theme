@@ -266,7 +266,7 @@ describe('members', () => {
 
   test('a member of an enum is linked to its item in the members of the enum', () => {
     const { text, errors } = resolveApiLinks('[a](api:m:State.A) <api:m:State.A> [b](api:m:State.B)', 'cordis/reference/timer.md', ctx)
-    assert.equal(text, '[a](#m-state.a) [`State.A`](<#m-state.a>) [b](#m-state.b)')
+    assert.equal(text, '[a](#m-state.a) [`A`](<#m-state.a>) [b](#m-state.b)')
     assert.deepEqual(errors.map(error => error.message), ['unknown API entry "m:State.B" in "api:m:State.B"'])
   })
 
