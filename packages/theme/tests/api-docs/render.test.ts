@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { entryAnchor, findAnchorConflicts } from '../../src/plugins/api-docs/anchor.ts'
+import { entryAnchor, findAnchorConflicts, slugify } from '../../src/plugins/api-docs/anchor.ts'
 import { displayName, renderDoc, renderEntry, renderHeading, signatureGroups, typeFormatter, type RenderContext } from '../../src/plugins/api-docs/render.ts'
 import type { DocsEntry } from '@cordisjs/docs-cli'
 
@@ -25,6 +25,15 @@ describe('anchors', () => {
       ['@cordisjs/cli-cordis/worker:start', 'cordisjs-cli-cordis-worker-start'],
     ]
     for (const [id, anchor] of cases) assert.equal(entryAnchor(id), anchor, id)
+  })
+
+  test('the slugify function keeps anchors and slugifies other text as VitePress does', () => {
+    for (const id of ['cordis:FiberState.ACTIVE', 'cordis:Context#"std:timer"', 'a:X#$y', 'cordis:Service.init']) {
+      assert.equal(slugify(entryAnchor(id)), entryAnchor(id))
+    }
+    assert.equal(slugify('Context Mixins'), 'context-mixins')
+    assert.equal(slugify('ctx.use()'), 'ctx-use')
+    assert.equal(slugify('1. Intro'), '_1-intro')
   })
 
   test('ids sharing an anchor are reported', () => {

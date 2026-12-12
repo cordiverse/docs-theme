@@ -25,6 +25,29 @@ export function entryAnchor(id: string): string {
   return `${module}-${encodePath(path)}`.toLowerCase()
 }
 
+const SPECIAL = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g
+
+/**
+ * The slugify function of the site, which VitePress applies to the text of headings without an
+ * explicit id and to the fragments of internal links:
+ * - a lowercase text of the characters of anchors (`a-z 0-9 _ $ - .`) starting with a letter,
+ *   such as an anchor of an API entry, is kept, so that links to these anchors resolve;
+ * - other text is slugified as by VitePress: combining marks and control characters are
+ *   removed, runs of whitespace and punctuation become `-`, a leading digit is prefixed with
+ *   `_`, and the result is lowercased.
+ */
+export function slugify(text: string): string {
+  if (/^[a-z][a-z0-9_$.-]*$/.test(text)) return text
+  return text.normalize('NFKD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[\u0000-\u001F]/g, '')
+    .replace(SPECIAL, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/^(\d)/, '_$1')
+    .toLowerCase()
+}
+
 /** Splits a path at `#` and `.` separators outside quotes and brackets. */
 export function splitPath(path: string) {
   const parts: { sep: string; name: string }[] = []

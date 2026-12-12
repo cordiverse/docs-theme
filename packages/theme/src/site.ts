@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { loadLayout, SRC_DIR, type SiteLayout } from '@cordisjs/docs-cli'
 import container from 'markdown-it-container'
 import { defineConfig, type Plugin, type SiteConfig } from 'vitepress'
+import { slugify } from './plugins/api-docs/anchor.ts'
 import { createApiDocs } from './plugins/api-docs/index.ts'
 import { docLinks } from './plugins/doc-links/index.ts'
 import { openInVSCode } from './plugins/open-in-vscode/index.ts'
@@ -78,6 +79,8 @@ export function defineSite(root: string) {
     },
 
     markdown: {
+      // Keeps the anchors of API entries, which contain `.`, `_` and `$`, in the fragments of links.
+      anchor: { slugify },
       // Twoslash: the transformer renders the result that `twoslash.markdown` selects.
       codeTransformers: [twoslash.transformer],
       config(md) {
