@@ -17,10 +17,13 @@ export const LABELS = {
   extends: 'extends',
   implements: 'implements',
   members: 'members',
-  static: 'Static Members',
+  constructor: 'Constructor',
+  staticProperty: 'Static Properties',
+  staticMethod: 'Static Methods',
   property: 'Instance Properties',
   method: 'Instance Methods',
   event: 'Events',
+  eventPrefix: 'Event',
   dispatch: 'dispatch',
   example: 'Example',
   examples: 'Examples',
@@ -141,6 +144,7 @@ function pathName(id: string, ctx: RenderContext, constructor = false, rename?: 
  * The name of an entry without parameters (see {@link pathName}), and whether the entry is
  * called (see {@link isCalled}). An event is named by its name in double quotes, without its
  * owner, such as `"update"` and `"internal/fiber"`, as listeners subscribe to it by the name.
+ * Its heading names it as an event, such as `Event: "update"` (see {@link renderHeading}).
  */
 function entryName(entry: DocsEntry, ctx: RenderContext) {
   const name = isEvent(entry)
@@ -224,6 +228,8 @@ export function headingAnchors(entry: DocsEntry) {
  * - The heading of a signature group (`group`) shows the parameters of its first signature and
  *   has the anchor of the group (see {@link groupAnchor}). The outline shows only the heading
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
+ * - The heading of an event starts with `Event`, such as `Event: "update"`; the parameters of
+ *   its listeners are listed below it.
  * - The `deprecated` badge follows `deprecated`, which is that of the entry by default and that
  *   of the signature group whose signatures the heading shows (see {@link signatureGroups}).
  * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
@@ -232,7 +238,7 @@ export function headingAnchors(entry: DocsEntry) {
 export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated) {
   const badge = badges({ stability: entry.stability, deprecated })
   const { name, called } = entryName(entry, ctx)
-  const prefix = PREFIXES.get(entry.kind)
+  const prefix = isEvent(entry) ? LABELS.eventPrefix : PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
   if (called) {
     const shape = group ? parseSignature(entry, group.signature) : primaryShape(entry)
@@ -606,9 +612,9 @@ export function entryLevel(entry: DocsEntry) {
  * Renders the entry of a directive, followed by the hand-written body of the directive and by
  * the members that the directive lists (see {@link listedMembers}):
  * - a directive renders the entry at its level (see {@link entryLevel}) and the members below it;
- * - a flat directive of a declaration renders only the members, under the headings `Static
- *   Members` (with the constructor), `Instance Properties`, `Instance Methods` and `Events`,
- *   each omitted without members. The declaration is the subject of the page, which introduces it, so its
+ * - a flat directive of a declaration renders only the members, under the headings
+ *   `Constructor`, `Static Properties`, `Static Methods`, `Instance Properties`, `Instance
+ *   Methods` and `Events`, each omitted without members. The declaration is the subject of the page, which introduces it, so its
  *   heading, types and documentation are omitted.
  *
  * @param members - the members in the order of the documentation
@@ -622,13 +628,15 @@ export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: bo
     blocks.push(...render(members))
   } else {
     const sections = [
-      { label: LABELS.static, groups: ['constructor', 'static'] },
-      { label: LABELS.property, groups: ['property'] },
-      { label: LABELS.method, groups: ['method'] },
-      { label: LABELS.event, groups: ['event'] },
+      { label: LABELS.constructor, group: 'constructor' },
+      { label: LABELS.staticProperty, group: 'staticProperty' },
+      { label: LABELS.staticMethod, group: 'staticMethod' },
+      { label: LABELS.property, group: 'property' },
+      { label: LABELS.method, group: 'method' },
+      { label: LABELS.event, group: 'event' },
     ]
-    for (const { label, groups } of sections) {
-      const list = members.filter(member => groups.includes(memberGroup(member)))
+    for (const { label, group } of sections) {
+      const list = members.filter(member => memberGroup(member) === group)
       if (list.length) blocks.push(`${'#'.repeat(LEVELS.section)} ${label}`, ...render(list))
     }
   }

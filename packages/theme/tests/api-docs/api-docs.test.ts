@@ -258,6 +258,7 @@ describe('members', () => {
     prop('m:Fiber#uid', { hidden: true }),
     prop('m:Fiber#Ctx'),
     entry('m:Fiber.is', { signature: 'is(value: any): boolean' }),
+    prop('m:Fiber.limit'),
     entry('m:Fiber.Options', { kind: 'interface', signature: 'interface Options' }),
     entry('m:Fiber.Settled', { kind: 'type', signature: 'type Settled = 1 | 2' }),
     prop('m:Fiber.Options#timeout'),
@@ -285,6 +286,7 @@ describe('members', () => {
       'm:State': 'm-state',
       'm:Fiber#constructor': 'm:Fiber',
       'm:Fiber.is': 'm:Fiber',
+      'm:Fiber.limit': 'm:Fiber',
       'm:Fiber#await': 'm:Fiber',
       'm:Fiber#Ctx': 'm:Fiber',
       'm:Fiber#dispose': 'm:Fiber',
@@ -334,8 +336,11 @@ describe('members', () => {
       // The page introduces the declaration, whose documentation is omitted.
       '# Fiber',
       'Note.',
-      '## Static Members',
+      '## Constructor',
       '### new Fiber(<span class="ignore-header">ctx</span>) {#m-fiber-constructor}',
+      '## Static Properties',
+      '### Fiber.limit {#m-fiber.limit}',
+      '## Static Methods',
       '### Fiber.is(<span class="ignore-header">value</span>) {#m-fiber.is}',
       '## Instance Properties',
       '### fiber.await <Badge type="danger" text="deprecated" /> {#m-fiber-await}',
@@ -344,12 +349,12 @@ describe('members', () => {
       '## Instance Methods',
       '### fiber.dispose() {#m-fiber-dispose}',
       '## Events',
-      '### "update"() {#m-fiber.events-update}',
+      '### Event: "update" {#m-fiber.events-update}',
       // Without the flat mode, properties precede methods, and methods precede events.
       '## Class: Context {#m-context}',
       '### ctx.fiber {#m-context-fiber}',
       '### ctx.emit() {#m-context-emit}',
-      '### "a/b"() {#m-events-a_b}',
+      '### Event: "a/b" {#m-events-a_b}',
     ])
   })
 })

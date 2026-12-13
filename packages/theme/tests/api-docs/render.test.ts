@@ -69,16 +69,16 @@ describe('headings', () => {
     assert.equal(name('a:FsError.[Symbol.hasInstance]'), 'FsError[Symbol.hasInstance]')
   })
 
-  test('an event is named in double quotes and called with the parameters of its listeners', () => {
+  test('an event is named in double quotes, and its heading names it as an event', () => {
     const event = (id: string, signature: string) => entry(id, { kind: 'method', event: true, signature })
     assert.equal(renderHeading(event('a:Events#"cli/error"', '"cli/error"(command: string, next: () => string): string'), 3),
-      '### "cli/error"(<span class="ignore-header">command, next</span>) {#a-events-cli_error}')
-    assert.equal(displayName(event('a:Events#"cli/error"', '"cli/error"(command: string): void')), '"cli/error"()')
+      '### Event: "cli/error" {#a-events-cli_error}')
+    assert.equal(displayName(event('a:Events#"cli/error"', '"cli/error"(command: string): void')), '"cli/error"')
     assert.equal(renderHeading(event('a:Fiber.Events#update', 'update(this: Fiber, config: any): void'), 3),
-      '### "update"(<span class="ignore-header">config</span>) {#a-fiber.events-update}')
+      '### Event: "update" {#a-fiber.events-update}')
     // The dispatch method follows the types of the signature.
     const text = renderEntry(entry('a:Fiber.Events#update', { kind: 'method', event: true, signature: 'update(config: any): void', doc: { summary: 'Updated.', dispatch: 'emit' } }), 3)
-    assert.equal(text, '### "update"(<span class="ignore-header">config</span>) {#a-fiber.events-update}\n\n- `config`: `any`\n- dispatch: `emit`\n\nUpdated.')
+    assert.equal(text, '### Event: "update" {#a-fiber.events-update}\n\n- `config`: `any`\n- dispatch: `emit`\n\nUpdated.')
   })
 
   test('called entries are followed by parentheses', () => {

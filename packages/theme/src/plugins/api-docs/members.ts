@@ -20,38 +20,39 @@ export function ownerId(id: string) {
   return id.slice(0, id.length - last.sep.length - last.name.length)
 }
 
-/** An event: a member of an event map, which listeners receive when it is dispatched. */
+/** An event: a member of an event map, which is dispatched rather than called. */
 export function isEvent(entry: DocsEntry) {
   return !!entry.event
 }
 
 /**
  * Whether an entry is called: functions, methods, constructors, call signatures and members of
- * function types, including events, whose listeners are called.
+ * function types, except for events.
  */
 export function isCalled(entry: DocsEntry) {
-  return entry.kind === 'constructor' || primaryShape(entry)?.kind === 'call'
+  return entry.kind === 'constructor' || (!isEvent(entry) && primaryShape(entry)?.kind === 'call')
 }
 
 /**
  * Groups of members in the order of the documentation:
  * - `constructor`: the constructor and construct signatures;
- * - `static`: static members, such as `Service.init` and `Fiber.Settled`;
+ * - `staticProperty`: static members that are not called, such as `Context.root`;
+ * - `staticMethod`: called static members (see {@link isCalled}), such as `Fiber.is`;
  * - `property`: instance members that are not called;
  * - `method`: called instance members (see {@link isCalled}), call signatures first;
  * - `event`: events (see {@link isEvent}).
  */
-export type MemberGroup = 'constructor' | 'static' | 'property' | 'method' | 'event'
+export type MemberGroup = 'constructor' | 'staticProperty' | 'staticMethod' | 'property' | 'method' | 'event'
 
 export function memberGroup(entry: DocsEntry): MemberGroup {
   const last = splitPath(entry.path).at(-1)!
   if (entry.kind === 'constructor' || (last.sep === '#' && last.name === 'new()')) return 'constructor'
-  if (last.sep === '.') return 'static'
+  if (last.sep === '.') return isCalled(entry) ? 'staticMethod' : 'staticProperty'
   if (isEvent(entry)) return 'event'
   return isCalled(entry) ? 'method' : 'property'
 }
 
-const GROUPS: MemberGroup[] = ['constructor', 'static', 'property', 'method', 'event']
+const GROUPS: MemberGroup[] = ['constructor', 'staticProperty', 'staticMethod', 'property', 'method', 'event']
 
 /** The key of a member within its group: call signatures first, then names in alphabetical order. */
 function sortKey(entry: DocsEntry) {
