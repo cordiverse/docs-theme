@@ -342,7 +342,7 @@ describe('overloads', () => {
     ].join('\n\n'))
   })
 
-  test('an expanded interface that is the type of a parameter lists its fields below the parameter', () => {
+  test('an interface expanded as a list lists its fields below the parameter of its type', () => {
     const fields = [
       entry('a:Opts#prepend', { kind: 'property', signature: 'prepend?: boolean | undefined', doc: { summary: 'Prepend.' } }),
       entry('a:Opts#label', { kind: 'property', signature: 'label?: string', stability: 'experimental', doc: { summary: 'Label.' } }),
@@ -356,7 +356,7 @@ describe('overloads', () => {
         summary: 'Listen.',
         // The documentation of a field as a parameter overrides its summary.
         params: [{ name: 'options.label', text: 'The label of the listener.' }],
-        expands: [{ id: 'a:Opts', code: 'interface Opts {}' }, { id: 'a:Alias', code: 'type Alias = 1' }],
+        expands: [{ id: 'a:Opts', mode: 'list', code: 'interface Opts {}' }, { id: 'a:Alias', mode: 'code', code: 'type Alias = 1' }],
       },
     }), 2, ctx)
     assert.equal(text, [

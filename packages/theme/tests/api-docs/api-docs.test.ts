@@ -365,7 +365,7 @@ describe('expanded parameters', () => {
     const ctx = context([
       entry('m:on', {
         kind: 'function', signature: 'function on(options?: Options): void', references: { Options: 'm:Options' },
-        doc: { expands: [{ id: 'm:Options', code: 'interface Options {}' }] },
+        doc: { expands: [{ id: 'm:Options', mode: 'list', code: 'interface Options {}' }] },
       }),
       entry('m:Options', { kind: 'interface', signature: 'interface Options' }),
       entry('m:Options#prepend', { kind: 'property', signature: 'prepend?: boolean | undefined' }),
@@ -375,6 +375,60 @@ describe('expanded parameters', () => {
     assert.deepEqual(errors, [])
     assert.match(text, /- `options`: `Options`\n  - `prepend`: `boolean`\n/)
     assert.doesNotMatch(text, /global|```/)
+  })
+})
+
+describe('expansion modes', () => {
+  const options = [
+    entry('m:Options', { kind: 'interface', signature: 'interface Options', doc: { summary: 'Options.' } }),
+    entry('m:Options#label', { kind: 'property', signature: 'label?: string | undefined', doc: { summary: 'The label.' } }),
+  ]
+  const section = { id: 'm:Options', mode: 'section' as const, code: 'interface Options {}' }
+
+  test('an interface expanded as a section follows the entry that places it, which other entries link to', () => {
+    const page = '::: api m:Emitter\n:::\n\n::: api m:other\n:::\n'
+    const ctx = context([
+      ...options,
+      entry('m:Emitter', { kind: 'class', signature: 'class Emitter' }),
+      entry('m:Emitter#constructor', {
+        kind: 'constructor', signature: 'constructor(options?: Options): Emitter', references: { Options: 'm:Options' },
+        doc: { expands: [section] },
+      }),
+      entry('m:other', {
+        kind: 'function', signature: 'function other(options: Options): void', references: { Options: 'm:Options' },
+        doc: { expands: [section] },
+      }),
+    ], { 'emitter.md': page })
+    const { text, errors } = expandApiDocs(page, 'emitter.md', ctx)
+    assert.deepEqual(errors, [])
+    assert.deepEqual(text.split('\n').filter(line => line.startsWith('#') || line.includes('Options')), [
+      '## Class: Emitter {#m-emitter}',
+      '### new Emitter(<span class="ignore-header">options?</span>) {#m-emitter-constructor}',
+      '- `options`: `Options`',
+      '### Interface: Options {#m-options}',
+      'Options.',
+      '#### options.label {#m-options-label}',
+      '## other(<span class="ignore-header">options</span>) {#m-other}',
+      '- `options`: <span class="api-type" v-pre>[Options](<#m-options>)</span>',
+    ])
+  })
+
+  test('a type with its own @expand is expanded where it is referred to, unless prevented', () => {
+    const page = '::: api m:run\n:::\n\n::: api m:stop\n:::\n'
+    const expand = { id: 'm:Options', mode: 'list' as const, code: 'interface Options {}' }
+    const ctx = context([
+      { ...options[0], doc: { expand } },
+      options[1],
+      entry('m:run', { kind: 'function', signature: 'function run(options?: Options): void', references: { Options: 'm:Options' } }),
+      entry('m:stop', {
+        kind: 'function', signature: 'function stop(options?: Options): void', references: { Options: 'm:Options' },
+        doc: { preventExpands: ['m:Options'] },
+      }),
+    ], { 'run.md': page })
+    const { text } = expandApiDocs(page, 'run.md', ctx)
+    assert.match(text, /## run\(.*\n\n- `options`: `Options`\n  - `label`: `string` The label\./)
+    // The prevented expansion links to the expansion of the first entry.
+    assert.match(text, /## stop\(.*\n\n- `options`: <span class="api-type" v-pre>\[Options\]\(<#m-run>\)<\/span>\n/)
   })
 })
 

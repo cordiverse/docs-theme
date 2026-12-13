@@ -6,7 +6,7 @@ import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, isEvent, memberGroup, type listedMembers } from './members.ts'
 import type { internalizeLinks } from './public.ts'
 import { fieldType, parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
-import type { ApiDoc, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
+import type { ApiDoc, ApiDocExpand, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
 
 /** Labels of the generated sections. */
 export const LABELS = {
@@ -89,11 +89,52 @@ export interface RenderContext {
   internalize?: (text: string) => string
   /** The URL of the source of the entry with the id, which its headings link to, if any. */
   source?: (id: string) => string | undefined
+  /** The entry with the id, if any. */
+  entry?: (id: string) => DocsEntry | undefined
   /**
-   * The fields of the interface with the id, which a parameter of that type lists when the
-   * documentation expands the interface (see {@link renderGroup}), if the interface has any.
+   * The fields of the interface with the id, which an expansion of the interface lists (see
+   * {@link groupExpansions}), if the interface has any.
    */
   fields?: (id: string) => DocsEntry[] | undefined
+  /**
+   * Whether the section of an interface expanded as a `section` is placed under the entry with
+   * the id `owner`, which renders it; elsewhere, the interface is linked (see {@link renderEntry}).
+   */
+  sectionPlaced?: (id: string, owner: string) => boolean
+}
+
+/** The names in type text, such as `Fiber.Options` and `T`. */
+function typeNames(text: string) {
+  return text.match(/[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g) ?? []
+}
+
+/**
+ * The expansions of a signature group of an entry:
+ * - the types of its `@expandType` tags (`doc.expands`);
+ * - the types with their own `@expand` tags (`doc.expand` of the type) that its signatures refer
+ *   to, except for those that the entry prevents (`doc.preventExpands`) and those in the mode
+ *   `list` that no parameter refers to.
+ *
+ * An expansion without a mode, from a catalog of an earlier version, is shown as `code`.
+ */
+export function groupExpansions(entry: DocsEntry, group: SignatureGroup | undefined, lookup: (id: string) => DocsEntry | undefined = () => undefined): ApiDocExpand[] {
+  const result = (group?.doc?.expands ?? []).map(item => ({ ...item, mode: item.mode ?? 'code' }))
+  if (!group) return result
+  const references = entry.references ?? {}
+  const prevented = new Set(entry.doc?.preventExpands)
+  const refers = (text: string, id: string) => typeNames(text).some(name => references[name] === id)
+  const params = group.signatures.flatMap((signature) => {
+    const shape = parseSignature(entry, signature)
+    return shape?.kind === 'call' ? shape.params.map(param => param.type ?? '') : []
+  })
+  for (const name of group.signatures.flatMap(typeNames)) {
+    const id = Object.hasOwn(references, name) ? references[name] : undefined
+    if (!id || id === entry.id || prevented.has(id) || result.some(item => item.id === id)) continue
+    const expand = lookup(id)?.doc?.expand
+    if (!expand || (expand.mode === 'list' && !params.some(type => refers(type, id)))) continue
+    result.push({ ...expand, mode: expand.mode ?? 'code' })
+  }
+  return result
 }
 
 /** A field of an expanded parameter type, listed below the parameter (see {@link renderParams}). */
@@ -384,15 +425,16 @@ function isMemberName(type: string, start: number, end: number) {
  *   literals and except member and parameter names;
  * - of a dotted name, the longest prefix that is mapped, such as `Http` in `Http.x`.
  *
- * The types that the entry expands (`@expand`) are not linked, as their declarations follow.
+ * The types that the entry expands are not linked, as their declarations follow; `unlinked`
+ * lists them, and defaults to the types of the `@expandType` tags of the entry.
  *
  * Markdown is parsed within the inline HTML element, so its text is escaped, and `v-pre`
  * prevents Vue from interpolating it. The element is not `<code>`, whose content the link
  * stages treat as code and leave unresolved.
  */
-export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolean = () => false): TypeFormatter {
+export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolean = () => false, unlinked?: Set<string>): TypeFormatter {
   const references = entry.references ?? {}
-  const expanded = new Set([entry.doc, ...entry.overloads?.map(overload => overload.doc) ?? []].flatMap(doc => doc?.expands ?? []).map(item => item.id))
+  const expanded = unlinked ?? new Set([entry.doc, ...entry.overloads?.map(overload => overload.doc) ?? []].flatMap(doc => doc?.expands ?? []).map(item => item.id))
   return (type) => {
     let html = '', linked = false, last = 0
     const pattern = /(["'`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g
@@ -558,11 +600,15 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  *   signature follow the types of the last signature;
  * - the dispatch method of an event (`@dispatch`) follows the types of the last signature in
  *   their list, such as `- dispatch: \`cascade\``;
- * - an interface expanded by the documentation (`@expand`) that is the type of a parameter
- *   lists its fields below the parameter (see {@link renderParams}); the declarations of the
- *   other expanded types follow the types of the signatures in one code block, separated by
- *   blank lines;
+ * - the expanded types (see {@link groupExpansions}) are shown by their modes: an interface
+ *   expanded as a `list` lists its fields below the parameter of its type (see
+ *   {@link renderParams}), and the declarations of the types expanded as `code` follow the types
+ *   of the signatures in one code block, separated by blank lines;
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
+ *
+ * An interface expanded as a `section` by the entry and placed there (see
+ * {@link RenderContext.sectionPlaced}) follows the entry at its level, with its members one
+ * level below.
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
  * shows, renders only its headings, each followed by `See:` with a link to the mixin (see
@@ -573,11 +619,20 @@ export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext 
   if (mixin) return renderMixin(entry, mixin, level, ctx)
   const groups = signatureGroups(entry)
   const deprecated = (group?: SignatureGroup) => !!entry.deprecated || !!group?.deprecated
-  if (groups.length < 2) return [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx)].join('\n\n')
-  return groups.map((group, index) => {
-    const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
-    return [heading, ...renderGroup(entry, group, level, ctx)].join('\n\n')
-  }).join('\n\n')
+  const sections = new Set<string>()
+  const blocks = groups.length < 2
+    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx, sections)]
+    : groups.map((group, index) => {
+        const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
+        return [heading, ...renderGroup(entry, group, level, ctx, sections)].join('\n\n')
+      })
+  // An interface expanded as a section follows at the level of the entry, and its members below it.
+  for (const id of sections) {
+    const type = ctx.entry?.(id)
+    if (!type) continue
+    blocks.push(renderEntry(type, level, ctx), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, level + 1, ctx)))
+  }
+  return blocks.join('\n\n')
 }
 
 /**
@@ -605,22 +660,26 @@ function renderMixin(entry: DocsEntry, mixin: DocsEntry, level: number, ctx: Ren
 }
 
 /** Renders the types and the documentation of a signature group (see {@link renderEntry}). */
-function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level: number, ctx: RenderContext) {
+function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level: number, ctx: RenderContext, sections: Set<string>) {
   const members = renderEnumMembers(entry, level)
   if (!group) return members ? [members] : []
-  const format = typeFormatter(entry, ctx.linkable)
+  const expands = groupExpansions(entry, group, ctx.entry)
+  // A section is rendered under the entry where it is placed, and linked elsewhere.
+  const placed = expands.filter(item => item.mode === 'section' && ctx.sectionPlaced?.(item.id, entry.id))
+  for (const item of placed) sections.add(item.id)
+  const unlinked = new Set([...expands.filter(item => item.mode !== 'section'), ...placed].map(item => item.id))
+  const format = typeFormatter(entry, ctx.linkable, unlinked)
   const text = docText(level)
   const shapes = group.signatures.map(signature => parseSignature(entry, signature))
   const typed = shapes.every(shape => shape?.kind === 'call')
   const docs = new Set(typed ? group.doc?.params : [])
   const dispatch = group.doc?.dispatch ?? entry.doc?.dispatch
-  const expands = group.doc?.expands ?? []
-  // An expanded interface that is the type of a parameter lists its fields below the parameter.
+  // An interface expanded as a `list` lists its fields below the first parameter of its type.
   const listed = new Set<string>()
   const fields = (type: string) => {
-    for (const name of type.match(/[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g) ?? []) {
+    for (const name of typeNames(type)) {
       const id = entry.references?.[name]
-      if (!id || listed.has(id) || !expands.some(item => item.id === id)) continue
+      if (!id || listed.has(id) || !expands.some(item => item.id === id && item.mode === 'list')) continue
       const members = ctx.fields?.(id)
       if (!members) continue
       listed.add(id)
@@ -643,7 +702,8 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
     if (shapes.length < 2 || shape?.kind !== 'call') return list
     return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
   }).filter(Boolean)
-  const code = expands.filter(item => !listed.has(item.id))
+  // The other expansions, except for sections, are shown as code.
+  const code = expands.filter(item => item.mode !== 'section' && !listed.has(item.id))
   if (code.length) blocks.push(codeBlock(code.map(item => item.code).join('\n\n')))
   if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : [], ctx))
   else if (members) blocks.push(members)

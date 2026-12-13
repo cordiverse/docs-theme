@@ -49,16 +49,30 @@ export interface ApiDoc {
   instance?: string
   /** The name under which an entry is shown, declared by `@rename`, which replaces the last segment of its path, such as `std.timer`. */
   rename?: string
-  /** The declarations of the types referenced by the `@expand` tags, in source order. */
+  /** The types expanded by the `@expandType` tags, in source order. */
   expands?: ApiDocExpand[]
+  /** The expansion of a type alias or interface declared by its own `@expand` tag, which applies to every entry that refers to it. */
+  expand?: ApiDocExpand
+  /** The ids of the types whose own `@expand` tags the entry ignores (`@preventExpand`). */
+  preventExpands?: string[]
   /** The ids of the event maps of a class or interface, whose members are its events (see {@link DocsEntry.event}). */
   events?: string[]
   tags?: ApiDocTag[]
 }
 
+/**
+ * How an expanded type is shown:
+ * - `code`: the declaration of the type in a code block;
+ * - `list`: the fields of an interface below the parameter of that type;
+ * - `section`: the interface and its members under headings of their own.
+ */
+export type ExpandMode = 'code' | 'list' | 'section'
+
 export interface ApiDocExpand {
   /** The identifier of the type alias or interface, such as `cordis:Fiber.Settled`. */
   id: string
+  /** How the type is shown. Catalogs of earlier versions omit it, which means `code`. */
+  mode?: ExpandMode
   /** The source text of its declarations. */
   code: string
 }

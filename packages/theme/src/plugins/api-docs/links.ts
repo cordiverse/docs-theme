@@ -1,13 +1,13 @@
 import { escapeHtml, findDestinations } from '../doc-links/destinations.ts'
 import { docLink } from '../doc-links/index.ts'
 import type { SourceTarget } from '../source-transforms/index.ts'
-import type { MountTable } from '@cordisjs/docs-cli'
+import type { DocsEntry, MountTable } from '@cordisjs/docs-cli'
 import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
 import { isDeclaration, listedMembers, memberGroup, ownerId } from './members.ts'
 import { internalizeLinks } from './public.ts'
-import { displayName, groupAnchor, inlineCode, type RenderContext, type renderEnumMembers } from './render.ts'
+import { displayName, groupAnchor, groupExpansions, inlineCode, signatureGroups, type RenderContext, type renderEnumMembers } from './render.ts'
 
 /** The location of the directive that documents an entry. */
 export interface Placement {
@@ -22,6 +22,8 @@ export interface Placement {
   anchor: string
   /** The id of the declaration whose directive lists the entry as a member, if any. */
   owner?: string
+  /** The id of the entry under which an interface expanded as a `section` is rendered, if any. */
+  expandedBy?: string
 }
 
 /**
@@ -31,8 +33,9 @@ export interface Placement {
  *   maps to the first one;
  * - a member of a declaration (see {@link listedMembers}) that no directive selects maps to the
  *   directive of the declaration, which lists it;
- * - a type that no directive selects maps to the first entry above whose documentation expands
- *   it (`@expand`), with the anchor of that entry.
+ * - a type that no directive selects maps to the first entry above that expands it (see
+ *   {@link groupExpansions}): an interface expanded as a `section` with its own anchor, which
+ *   the entry renders, together with its fields; another type with the anchor of that entry.
  *
  * Directives of unknown entries are skipped; the pages report them when rendered.
  */
@@ -55,13 +58,33 @@ export function buildIndex(pages: { file: string; source: string }[], entries: M
       index.set(member.id, { file: placement.file, line: placement.line, anchor: entryAnchor(member.id), owner: id })
     }
   }
-  for (const [id, placement] of [...index]) {
-    const { doc, overloads = [] } = entries.get(id)!.entry
-    for (const { id: type } of [doc, ...overloads.map(overload => overload.doc)].flatMap(doc => doc?.expands ?? [])) {
-      if (!index.has(type)) index.set(type, { file: placement.file, line: placement.line, anchor: placement.anchor })
+  const lookup = (id: string) => entries.get(id)?.entry
+  // In the order of the pages: each directive followed by the members that it lists.
+  const ordered = [...index].filter(([, placement]) => !placement.owner).flatMap(([id, placement]) => [
+    [id, placement] as const,
+    ...[...index].filter(([, member]) => member.owner === id),
+  ])
+  for (const [id, placement] of ordered) {
+    const entry = entries.get(id)!.entry
+    const { file, line } = placement
+    for (const { id: type, mode } of signatureGroups(entry).flatMap(group => groupExpansions(entry, group, lookup))) {
+      if (index.has(type)) continue
+      if (mode !== 'section' || !entries.has(type)) {
+        index.set(type, { file, line, anchor: placement.anchor })
+        continue
+      }
+      index.set(type, { file, line, anchor: entryAnchor(type), expandedBy: id })
+      for (const field of sectionFields(entries.get(type)!.entry, entries)) {
+        if (!index.has(field.id)) index.set(field.id, { file, line, anchor: entryAnchor(field.id), owner: type })
+      }
     }
   }
   return index
+}
+
+/** The fields of an interface expanded as a list or a section: the instance properties and methods that its directive lists. */
+function sectionFields(owner: DocsEntry, entries: Map<string, CatalogEntry>) {
+  return listedMembers(owner, entries).filter(member => ['property', 'method'].includes(memberGroup(member)))
 }
 
 export interface LinkContext {
@@ -112,13 +135,14 @@ export function isPlaced(id: string, ctx: LinkContext) {
 export function renderContext(ctx: LinkContext, file?: string, target?: SourceTarget): RenderContext {
   return {
     source: target === 'html' ? id => ctx.entries.get(id)?.url : undefined,
+    entry: id => ctx.entries.get(id)?.entry,
     fields: (id) => {
       const owner = ctx.entries.get(id)?.entry
       if (owner?.kind !== 'interface') return
-      // The instance properties and methods, which the directive of the interface would list.
-      const fields = listedMembers(owner, ctx.entries).filter(member => ['property', 'method'].includes(memberGroup(member)))
+      const fields = sectionFields(owner, ctx.entries)
       return fields.length ? fields : undefined
     },
+    sectionPlaced: (id, owner) => ctx.index.get(id)?.expandedBy === owner,
     linkable: id => isPlaced(id, ctx),
     instance: id => ctx.entries.get(id)?.entry.doc?.instance,
     mixin: (id) => {
