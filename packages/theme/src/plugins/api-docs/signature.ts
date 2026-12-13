@@ -134,6 +134,54 @@ function dropUndefined(type: string) {
   return rest.length === 1 ? unwrap(rest[0]) : rest.join(' | ')
 }
 
+/**
+ * The end of the type of an optional member or parameter that starts at `start`: the first
+ * `,`, `;` or line break outside brackets and string literals, or the closing bracket of the
+ * enclosing parameter list or object type.
+ */
+function typeEnd(text: string, start: number) {
+  let depth = 0
+  for (let index = start; index < text.length; index++) {
+    const ch = text[index]
+    if (ch === '"' || ch === '\'' || ch === '`') index = closingQuote(text, index)
+    else if (ch === '>' && text[index - 1] === '=') continue
+    else if (ch in OPENERS) depth++
+    else if (CLOSERS.has(ch)) {
+      if (!depth) return index
+      depth--
+    } else if (!depth && (ch === ',' || ch === ';' || ch === '\n')) return index
+  }
+  return text.length
+}
+
+/**
+ * Removes the `undefined` that optional members and parameters imply from their types within
+ * type text, at any depth, such as `(listener?: ((...args: any[]) => any) | undefined) => void`
+ * to `(listener?: (...args: any[]) => any) => void`.
+ */
+export function dropOptionalUndefined(text: string): string {
+  let result = '', last = 0
+  for (let index = 0; index < text.length; index++) {
+    const ch = text[index]
+    if (ch === '"' || ch === '\'' || ch === '`') {
+      index = closingQuote(text, index)
+      continue
+    }
+    if (ch !== '?' || text[index + 1] !== ':') continue
+    const start = index + 2, end = typeEnd(text, start)
+    const segment = text.slice(start, end)
+    const type = segment.trim()
+    if (type) {
+      const lead = segment.slice(0, segment.indexOf(type))
+      const trail = segment.slice(segment.indexOf(type) + type.length)
+      result += text.slice(last, start) + lead + dropUndefined(dropOptionalUndefined(type)) + trail
+      last = end
+    }
+    index = end - 1
+  }
+  return result + text.slice(last)
+}
+
 /** Removes the parentheses enclosing a whole type. */
 function unwrap(type: string) {
   while (type.startsWith('(') && matching(type, 0) === type.length - 1) type = type.slice(1, -1).trim()
@@ -149,7 +197,7 @@ function parseParam(text: string): Param | undefined {
   if (optional) name = name.slice(0, -1).trim()
   // The `this` parameter declares the receiver and is not passed.
   if (name === 'this') return
-  let type = colon < 0 ? undefined : collapse(text.slice(colon + 1))
+  let type = colon < 0 ? undefined : dropOptionalUndefined(collapse(text.slice(colon + 1)))
   if (type && optional) type = dropUndefined(type)
   return { name, type, optional, rest }
 }
@@ -171,7 +219,7 @@ function parseCall(text: string, arrow: boolean): CallShape | undefined {
   if (arrow ? !after.startsWith(marker) : after && !after.startsWith(marker)) return
   const inner = text.slice(open + 1, close).trim()
   const params = inner ? splitTop(inner, ',').filter(Boolean).map(parseParam).filter(param => !!param) : []
-  const returns = after ? collapse(after.slice(marker.length)) : undefined
+  const returns = after ? dropOptionalUndefined(collapse(after.slice(marker.length))) : undefined
   return { kind: 'call', params, returns }
 }
 
@@ -193,7 +241,7 @@ function parseValue(text: string): ValueShape {
   const colon = findTop(text, index => text[index] === ':')
   if (colon < 0) return { kind: 'value' }
   const optional = text.slice(0, colon).trim().endsWith('?')
-  const type = collapse(text.slice(colon + 1))
+  const type = dropOptionalUndefined(collapse(text.slice(colon + 1)))
   return { kind: 'value', type: optional ? dropUndefined(type) : type }
 }
 
@@ -206,7 +254,7 @@ export function fieldType(member: DocsEntry) {
   const line = member.signature.split('\n')[0]
   if (member.kind === 'property') return parseValue(line).type
   const text = line.replace(MODIFIERS, '')
-  return text.startsWith(member.name) ? text.slice(member.name.length).replace(/^\?/, '') : undefined
+  return text.startsWith(member.name) ? dropOptionalUndefined(text.slice(member.name.length).replace(/^\?/, '')) : undefined
 }
 
 const DECLARATION = /^(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|namespace)\b/
