@@ -5,7 +5,7 @@ import type { MountTable } from '@cordisjs/docs-cli'
 import { entryAnchor } from './anchor.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { parseDirectives } from './directives.ts'
-import { isDeclaration, listedMembers, ownerId } from './members.ts'
+import { isDeclaration, listedMembers, memberGroup, ownerId } from './members.ts'
 import { internalizeLinks } from './public.ts'
 import { displayName, groupAnchor, inlineCode, type RenderContext, type renderEnumMembers } from './render.ts'
 
@@ -112,6 +112,13 @@ export function isPlaced(id: string, ctx: LinkContext) {
 export function renderContext(ctx: LinkContext, file?: string, target?: SourceTarget): RenderContext {
   return {
     source: target === 'html' ? id => ctx.entries.get(id)?.url : undefined,
+    fields: (id) => {
+      const owner = ctx.entries.get(id)?.entry
+      if (owner?.kind !== 'interface') return
+      // The instance properties and methods, which the directive of the interface would list.
+      const fields = listedMembers(owner, ctx.entries).filter(member => ['property', 'method'].includes(memberGroup(member)))
+      return fields.length ? fields : undefined
+    },
     linkable: id => isPlaced(id, ctx),
     instance: id => ctx.entries.get(id)?.entry.doc?.instance,
     mixin: (id) => {

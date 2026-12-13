@@ -359,6 +359,25 @@ describe('members', () => {
   })
 })
 
+describe('expanded parameters', () => {
+  test('the fields of an expanded parameter type omit hidden members', () => {
+    const page = '::: api m:on\n:::\n'
+    const ctx = context([
+      entry('m:on', {
+        kind: 'function', signature: 'function on(options?: Options): void', references: { Options: 'm:Options' },
+        doc: { expands: [{ id: 'm:Options', code: 'interface Options {}' }] },
+      }),
+      entry('m:Options', { kind: 'interface', signature: 'interface Options' }),
+      entry('m:Options#prepend', { kind: 'property', signature: 'prepend?: boolean | undefined' }),
+      entry('m:Options#global', { kind: 'property', hidden: true, signature: 'global?: boolean | undefined' }),
+    ], { 'on.md': page })
+    const { text, errors } = expandApiDocs(page, 'on.md', ctx)
+    assert.deepEqual(errors, [])
+    assert.match(text, /- `options`: `Options`\n  - `prepend`: `boolean`\n/)
+    assert.doesNotMatch(text, /global|```/)
+  })
+})
+
 describe('mixins', () => {
   const entries = [
     entry('m:Context', { kind: 'class', signature: 'class Context', doc: { instance: 'ctx' } }),

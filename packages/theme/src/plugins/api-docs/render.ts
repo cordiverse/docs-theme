@@ -5,7 +5,7 @@ import { entryAnchor, splitPath } from './anchor.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, isEvent, memberGroup, type listedMembers } from './members.ts'
 import type { internalizeLinks } from './public.ts'
-import { parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
+import { fieldType, parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
 import type { ApiDoc, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
 
 /** Labels of the generated sections. */
@@ -89,6 +89,22 @@ export interface RenderContext {
   internalize?: (text: string) => string
   /** The URL of the source of the entry with the id, which its headings link to, if any. */
   source?: (id: string) => string | undefined
+  /**
+   * The fields of the interface with the id, which a parameter of that type lists when the
+   * documentation expands the interface (see {@link renderGroup}), if the interface has any.
+   */
+  fields?: (id: string) => DocsEntry[] | undefined
+}
+
+/** A field of an expanded parameter type, listed below the parameter (see {@link renderParams}). */
+interface Field {
+  name: string
+  /** The formatted type of the field. */
+  code?: string
+  /** The summary of the field, as written. */
+  text?: string
+  /** The badges of the field. */
+  badge?: string
 }
 
 /**
@@ -400,18 +416,29 @@ export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolea
 
 /**
  * Renders the parameters of a call as list items, such as `` `label`: `string` text ``, with
- * the documentation of each parameter. A documented parameter `a.b` is nested below the
- * parameter `a`. The documented parameters shown are removed from `docs`.
+ * the documentation of each parameter. Below a parameter are nested:
+ * - the fields of its type, when the documentation expands the type (see `fields`), each with
+ *   the documentation of the parameter `a.b` for the field `b` of the parameter `a`, or else
+ *   the summary of the field;
+ * - the other documented parameters `a.b` of the parameter `a`.
+ *
+ * The documented parameters shown are removed from `docs`.
+ *
+ * @param fields - the fields listed below a parameter of the given type, if any
  */
-function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: string) => string, format: TypeFormatter) {
-  const item = (name: string, type: string | undefined, prefix: string): string => {
+function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: string) => string, format: TypeFormatter, fields?: (type: string) => Field[] | undefined) {
+  const item = (name: string, type: string | undefined, prefix: string, field?: Field): string => {
     const path = prefix + name
     const own = [...docs].find(doc => doc.name === path)
     if (own) docs.delete(own)
-    const children = [...docs]
+    const expanded = (!prefix && type && fields?.(type)) || []
+    const children = expanded.map(field => item(field.name, undefined, path + '.', field))
+    children.push(...[...docs]
       .filter(doc => doc.name.startsWith(path + '.') && !doc.name.slice(path.length + 1).includes('.'))
-      .map(doc => item(doc.name.slice(path.length + 1), undefined, path + '.'))
-    const head = typeItem(`${inlineCode(name)}:`, type && format(type), own && text(own.text))
+      .map(doc => item(doc.name.slice(path.length + 1), undefined, path + '.')))
+    const label = `${inlineCode(name)}:${field?.badge ? ' ' + field.badge : ''}`
+    const description = own ? text(own.text) : field?.text && text(field.text)
+    const head = typeItem(label, field ? field.code : type && format(type), description || undefined)
     return children.length ? head + '\n' + children.map(child => child.replace(/^/gm, '  ')).join('\n') : head
   }
   return params.map(param => item(param.name, param.type, ''))
@@ -433,13 +460,13 @@ function renderParams(params: Param[], docs: Set<ApiDocParam>, text: (value: str
  * @param returns - the documentation of the return value to show
  * @param format - the formatter of the types (see {@link typeFormatter})
  */
-export function renderShape(entry: DocsEntry, shape: Shape | undefined, level: number, docs = new Set<ApiDocParam>(), returns?: string, format = typeFormatter(entry)) {
+export function renderShape(entry: DocsEntry, shape: Shape | undefined, level: number, docs = new Set<ApiDocParam>(), returns?: string, format = typeFormatter(entry), fields?: (type: string) => Field[] | undefined) {
   const text = docText(level)
   const codes = (list: string[]) => list.map(format).join(', ')
   const items: string[] = []
   switch (shape?.kind) {
     case 'call': {
-      items.push(...renderParams(shape.params, docs, text, format))
+      items.push(...renderParams(shape.params, docs, text, format, fields))
       const type = entry.kind === 'constructor' || (shape.returns === 'void' && !returns) ? undefined : shape.returns
       if (type || returns) items.push(typeItem(`${LABELS.returns}:`, type && format(type), returns && text(returns)))
       break
@@ -531,8 +558,10 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  *   signature follow the types of the last signature;
  * - the dispatch method of an event (`@dispatch`) follows the types of the last signature in
  *   their list, such as `- dispatch: \`cascade\``;
- * - the declarations of the types expanded by the documentation (`@expand`) follow the types
- *   of the signatures in one code block, separated by blank lines;
+ * - an interface expanded by the documentation (`@expand`) that is the type of a parameter
+ *   lists its fields below the parameter (see {@link renderParams}); the declarations of the
+ *   other expanded types follow the types of the signatures in one code block, separated by
+ *   blank lines;
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
@@ -585,8 +614,26 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
   const typed = shapes.every(shape => shape?.kind === 'call')
   const docs = new Set(typed ? group.doc?.params : [])
   const dispatch = group.doc?.dispatch ?? entry.doc?.dispatch
+  const expands = group.doc?.expands ?? []
+  // An expanded interface that is the type of a parameter lists its fields below the parameter.
+  const listed = new Set<string>()
+  const fields = (type: string) => {
+    for (const name of type.match(/[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g) ?? []) {
+      const id = entry.references?.[name]
+      if (!id || listed.has(id) || !expands.some(item => item.id === id)) continue
+      const members = ctx.fields?.(id)
+      if (!members) continue
+      listed.add(id)
+      return members.map((member): Field => ({
+        name: member.name,
+        code: fieldType(member) && typeFormatter(member, ctx.linkable)(fieldType(member)!),
+        text: member.doc?.summary,
+        badge: badges(member) || undefined,
+      }))
+    }
+  }
   const blocks = shapes.map((shape, index) => {
-    let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format)
+    let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format, fields)
     if (index === shapes.length - 1 && docs.size) {
       const rest = [...docs].map(doc => typeItem(`${inlineCode(doc.name)}:`, undefined, text(doc.text)))
       list = [list, ...rest].filter(Boolean).join('\n')
@@ -596,8 +643,8 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
     if (shapes.length < 2 || shape?.kind !== 'call') return list
     return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
   }).filter(Boolean)
-  const expands = group.doc?.expands ?? []
-  if (expands.length) blocks.push(codeBlock(expands.map(item => item.code).join('\n\n')))
+  const code = expands.filter(item => !listed.has(item.id))
+  if (code.length) blocks.push(codeBlock(code.map(item => item.code).join('\n\n')))
   if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : [], ctx))
   else if (members) blocks.push(members)
   return blocks

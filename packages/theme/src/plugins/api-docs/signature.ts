@@ -197,6 +197,18 @@ function parseValue(text: string): ValueShape {
   return { kind: 'value', type: optional ? dropUndefined(type) : type }
 }
 
+/**
+ * The type of a field of an interface, without the `undefined` that an optional field implies:
+ * the type of a property, such as `boolean` for `prepend?: boolean | undefined`, or the
+ * signature of a method without its name, such as `(value: string): string`.
+ */
+export function fieldType(member: DocsEntry) {
+  const line = member.signature.split('\n')[0]
+  if (member.kind === 'property') return parseValue(line).type
+  const text = line.replace(MODIFIERS, '')
+  return text.startsWith(member.name) ? text.slice(member.name.length).replace(/^\?/, '') : undefined
+}
+
 const DECLARATION = /^(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|namespace)\b/
 
 /**

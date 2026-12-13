@@ -342,6 +342,38 @@ describe('overloads', () => {
     ].join('\n\n'))
   })
 
+  test('an expanded interface that is the type of a parameter lists its fields below the parameter', () => {
+    const fields = [
+      entry('a:Opts#prepend', { kind: 'property', signature: 'prepend?: boolean | undefined', doc: { summary: 'Prepend.' } }),
+      entry('a:Opts#label', { kind: 'property', signature: 'label?: string', stability: 'experimental', doc: { summary: 'Label.' } }),
+      entry('a:Opts#format', { kind: 'method', signature: 'format(value: string): string' }),
+    ]
+    const ctx: RenderContext = { fields: id => id === 'a:Opts' ? fields : undefined }
+    const text = renderEntry(entry('a:X#on', {
+      signature: 'on(name: string, options?: boolean | Opts): void',
+      references: { Opts: 'a:Opts', Alias: 'a:Alias' },
+      doc: {
+        summary: 'Listen.',
+        // The documentation of a field as a parameter overrides its summary.
+        params: [{ name: 'options.label', text: 'The label of the listener.' }],
+        expands: [{ id: 'a:Opts', code: 'interface Opts {}' }, { id: 'a:Alias', code: 'type Alias = 1' }],
+      },
+    }), 2, ctx)
+    assert.equal(text, [
+      '## x.on(<span class="ignore-header">name, options?</span>) {#a-x-on}',
+      [
+        '- `name`: `string`',
+        '- `options`: `boolean | Opts`',
+        '  - `prepend`: `boolean` Prepend.',
+        '  - `label`: <Badge type="warning" text="experimental" /> `string` The label of the listener.',
+        '  - `format`: `(value: string): string`',
+      ].join('\n'),
+      // The other expanded types follow in a code block.
+      '```ts\ntype Alias = 1\n```',
+      'Listen.',
+    ].join('\n\n'))
+  })
+
   test('each group has a heading, of which the outline shows the first', () => {
     const text = renderEntry(entry('a:X#f', {
       overloads: [
