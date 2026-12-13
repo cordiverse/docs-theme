@@ -404,7 +404,8 @@ describe('expansion modes', () => {
     assert.deepEqual(text.split('\n').filter(line => line.startsWith('#') || line.includes('Options')), [
       '## Class: Emitter {#m-emitter}',
       '### new Emitter(<span class="ignore-header">options?</span>) {#m-emitter-constructor}',
-      '- `options`: `Options`',
+      // The type links to the heading of its section.
+      '- `options`: <span class="api-type" v-pre>[Options](<#m-options>)</span>',
       '### Interface: Options {#m-options}',
       'Options.',
       '#### options.label {#m-options-label}',

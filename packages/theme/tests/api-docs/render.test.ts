@@ -69,6 +69,12 @@ describe('headings', () => {
     assert.equal(name('a:FsError.[Symbol.hasInstance]'), 'FsError[Symbol.hasInstance]')
   })
 
+  test('a short heading names a declaration without its containers', () => {
+    const options = entry('a:Emitter.Options', { kind: 'interface', signature: 'interface Options' })
+    assert.equal(renderHeading(options, 3), '### Interface: Emitter.Options {#a-emitter.options}')
+    assert.equal(renderHeading(options, 3, {}, undefined, false, true), '### Interface: Options {#a-emitter.options}')
+  })
+
   test('an event is named in double quotes, and its heading names it as an event', () => {
     const event = (id: string, signature: string) => entry(id, { kind: 'method', event: true, signature })
     assert.equal(renderHeading(event('a:Events#"cli/error"', '"cli/error"(command: string, next: () => string): string'), 3),

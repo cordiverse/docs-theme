@@ -287,14 +287,16 @@ export function headingAnchors(entry: DocsEntry) {
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
  * - The heading of an event starts with `Event`, such as `Event: "update"`; the parameters of
  *   its listeners are listed below it.
+ * - With `short`, the heading of a declaration names it without its containers, such as
+ *   `Interface: Options` for `EventEmitter.Options` expanded as a section of its constructor.
  * - The `deprecated` badge follows `deprecated`, which is that of the entry by default and that
  *   of the signature group whose signatures the heading shows (see {@link signatureGroups}).
  * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
  *   link to the source, which opens in a new tab and which the outline omits.
  */
-export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated) {
+export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated, short = false) {
   const badge = badges({ stability: entry.stability, deprecated })
-  const { name, called } = entryName(entry, ctx)
+  const { name, called } = short ? { name: entry.name, called: false } : entryName(entry, ctx)
   const prefix = isEvent(entry) ? LABELS.eventPrefix : PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
   if (called) {
@@ -425,8 +427,8 @@ function isMemberName(type: string, start: number, end: number) {
  *   literals and except member and parameter names;
  * - of a dotted name, the longest prefix that is mapped, such as `Http` in `Http.x`.
  *
- * The types that the entry expands are not linked, as their declarations follow; `unlinked`
- * lists them, and defaults to the types of the `@expandType` tags of the entry.
+ * The types that the entry shows in place are not linked, as their declarations follow;
+ * `unlinked` lists them, and defaults to the types of the `@expandType` tags of the entry.
  *
  * Markdown is parsed within the inline HTML element, so its text is escaped, and `v-pre`
  * prevents Vue from interpolating it. The element is not `<code>`, whose content the link
@@ -607,30 +609,33 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An interface expanded as a `section` by the entry and placed there (see
- * {@link RenderContext.sectionPlaced}) follows the entry at its level, with its members one
- * level below.
+ * {@link RenderContext.sectionPlaced}) follows the entry at its level, under a heading that names
+ * it without its containers (see {@link renderHeading}), with its members one level below.
+ *
+ * @param short - whether the heading of a declaration names it without its containers
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
  * shows, renders only its headings, each followed by `See:` with a link to the mixin (see
  * {@link renderMixin}).
  */
-export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
+export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}, short = false) {
   const mixin = ctx.mixin?.(entry.id)
   if (mixin) return renderMixin(entry, mixin, level, ctx)
   const groups = signatureGroups(entry)
   const deprecated = (group?: SignatureGroup) => !!entry.deprecated || !!group?.deprecated
   const sections = new Set<string>()
   const blocks = groups.length < 2
-    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx, sections)]
+    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0]), short), ...renderGroup(entry, groups[0], level, ctx, sections)]
     : groups.map((group, index) => {
         const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
         return [heading, ...renderGroup(entry, group, level, ctx, sections)].join('\n\n')
       })
-  // An interface expanded as a section follows at the level of the entry, and its members below it.
+  // An interface expanded as a section follows at the level of the entry, named without its
+  // containers, and its members below it.
   for (const id of sections) {
     const type = ctx.entry?.(id)
     if (!type) continue
-    blocks.push(renderEntry(type, level, ctx), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, level + 1, ctx)))
+    blocks.push(renderEntry(type, level, ctx, true), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, level + 1, ctx)))
   }
   return blocks.join('\n\n')
 }
@@ -664,10 +669,12 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
   const members = renderEnumMembers(entry, level)
   if (!group) return members ? [members] : []
   const expands = groupExpansions(entry, group, ctx.entry)
-  // A section is rendered under the entry where it is placed, and linked elsewhere.
-  const placed = expands.filter(item => item.mode === 'section' && ctx.sectionPlaced?.(item.id, entry.id))
-  for (const item of placed) sections.add(item.id)
-  const unlinked = new Set([...expands.filter(item => item.mode !== 'section'), ...placed].map(item => item.id))
+  // A section is rendered under the entry where it is placed. Its heading has an anchor, so the
+  // type is linked like other placed entries; the other modes show the type in place.
+  for (const item of expands) {
+    if (item.mode === 'section' && ctx.sectionPlaced?.(item.id, entry.id)) sections.add(item.id)
+  }
+  const unlinked = new Set(expands.filter(item => item.mode !== 'section').map(item => item.id))
   const format = typeFormatter(entry, ctx.linkable, unlinked)
   const text = docText(level)
   const shapes = group.signatures.map(signature => parseSignature(entry, signature))
