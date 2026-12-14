@@ -291,7 +291,7 @@ export function headingAnchors(entry: DocsEntry) {
  *   has the anchor of the group (see {@link groupAnchor}). The outline shows only the heading
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
  * - The heading of an event starts with `Event`, such as `Event: "update"`, which the outline
- *   omits; the parameters of its listeners are listed below it.
+ *   keeps; the parameters of its listeners are listed below it.
  * - The `deprecated` badge follows `deprecated`, which is that of the entry by default and that
  *   of the signature group whose signatures the heading shows (see {@link signatureGroups}).
  * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
@@ -300,9 +300,12 @@ export function headingAnchors(entry: DocsEntry) {
 export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated) {
   const badge = badges({ stability: entry.stability, deprecated })
   const { name, called } = entryName(entry, ctx)
-  const prefix = isEvent(entry) ? LABELS.eventPrefix : PREFIXES.get(entry.kind)
-  // The outline omits the prefix, which keeps the names of declarations aligned with those of members.
-  let title = (prefix ? `<span class="ignore-header">${prefix}: </span>` : '') + escapeText(name)
+  // The outline shows the prefix of events, which distinguishes them from properties, and omits
+  // the prefix of declarations, which keeps their names aligned with those of members.
+  const prefix = isEvent(entry)
+    ? `${LABELS.eventPrefix}: `
+    : PREFIXES.has(entry.kind) ? `<span class="ignore-header">${PREFIXES.get(entry.kind)}: </span>` : ''
+  let title = prefix + escapeText(name)
   if (called) {
     const shape = group ? parseSignature(entry, group.signature) : primaryShape(entry)
     const params = shape?.kind === 'call' ? paramList(shape.params) : ''

@@ -349,12 +349,12 @@ describe('members', () => {
       '## Instance Methods',
       '### fiber.dispose() {#m-fiber-dispose}',
       '## Events',
-      '### <span class="ignore-header">Event: </span>"update" {#m-fiber.events-update}',
+      '### Event: "update" {#m-fiber.events-update}',
       // Without the flat mode, properties precede methods, and methods precede events.
       '## <span class="ignore-header">Class: </span>Context {#m-context}',
       '### ctx.fiber {#m-context-fiber}',
       '### ctx.emit() {#m-context-emit}',
-      '### <span class="ignore-header">Event: </span>"a/b" {#m-events-a_b}',
+      '### Event: "a/b" {#m-events-a_b}',
     ])
   })
 })
