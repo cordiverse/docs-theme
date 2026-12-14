@@ -69,10 +69,10 @@ describe('headings', () => {
     assert.equal(name('a:FsError.[Symbol.hasInstance]'), 'FsError[Symbol.hasInstance]')
   })
 
-  test('a short heading names a declaration without its containers', () => {
-    const options = entry('a:Emitter.Options', { kind: 'interface', signature: 'interface Options' })
-    assert.equal(renderHeading(options, 3), '### Interface: Emitter.Options {#a-emitter.options}')
-    assert.equal(renderHeading(options, 3, {}, undefined, false, true), '### Interface: Options {#a-emitter.options}')
+  test('names written relative to the scope of their declarations are shown with their paths', () => {
+    const ctor = entry('a:Emitter#constructor', { kind: 'constructor', signature: 'constructor(options?: Options)', references: { Options: 'a:Emitter.Options', Context: 'a:Context' } })
+    assert.equal(typeFormatter(ctor)('Options | Context'), '`Emitter.Options | Context`')
+    assert.equal(typeFormatter(ctor, () => true)('Options'), '<span class="api-type" v-pre>[Emitter.Options](<api:a:Emitter.Options>)</span>')
   })
 
   test('an event is named in double quotes, and its heading names it as an event', () => {

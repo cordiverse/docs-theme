@@ -286,16 +286,14 @@ export function headingAnchors(entry: DocsEntry) {
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
  * - The heading of an event starts with `Event`, such as `Event: "update"`; the parameters of
  *   its listeners are listed below it.
- * - With `short`, the heading of a declaration names it without its containers, such as
- *   `Interface: Options` for `EventEmitter.Options` expanded as a section of its constructor.
  * - The `deprecated` badge follows `deprecated`, which is that of the entry by default and that
  *   of the signature group whose signatures the heading shows (see {@link signatureGroups}).
  * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
  *   link to the source, which opens in a new tab and which the outline omits.
  */
-export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated, short = false) {
+export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContext = {}, group?: GroupHeading, deprecated = !!entry.deprecated) {
   const badge = badges({ stability: entry.stability, deprecated })
-  const { name, called } = short ? { name: entry.name, called: false } : entryName(entry, ctx)
+  const { name, called } = entryName(entry, ctx)
   const prefix = isEvent(entry) ? LABELS.eventPrefix : PREFIXES.get(entry.kind)
   let title = (prefix ? prefix + ': ' : '') + escapeText(name)
   if (called) {
@@ -428,10 +426,15 @@ function isMemberName(type: string, start: number, end: number) {
  * The formatter of the types of an entry. A type is inline code; when it names entries that
  * the documentation places (`linkable`), it becomes `<span class="api-type" v-pre>`, styled as
  * inline code, in which these names are links, such as `Fiber<Instance<P>>` with links on
- * `Fiber` and `Instance`. The linked names are:
+ * `Fiber` and `Instance`. The names of entries are:
  * - the names that the catalog maps to entries in {@link DocsEntry.references}, outside string
  *   literals and except member and parameter names;
  * - of a dotted name, the longest prefix that is mapped, such as `Http` in `Http.x`.
+ *
+ * A name that the signature writes relative to the scope of its declaration is shown with the
+ * path of its entry, such as `EventEmitter.Options` for `Options` in the constructor of
+ * `EventEmitter`. The trailing type arguments equal to their defaults are dropped (see
+ * {@link dropTopArguments}).
  *
  * The types that the entry shows in place are not linked, as their declarations follow;
  * `unlinked` lists them, and defaults to the types of the `@expandType` tags of the entry.
@@ -445,23 +448,29 @@ export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolea
   const expanded = unlinked ?? new Set([entry.doc, ...entry.overloads?.map(overload => overload.doc) ?? []].flatMap(doc => doc?.expands ?? []).map(item => item.id))
   return (type) => {
     type = dropTopArguments(type, entry.typeDefaults)
-    let html = '', linked = false, last = 0
+    // Parts of the type: text, and names of entries with their links, if any.
+    const parts: { text: string; id?: string }[] = []
+    let last = 0
     const pattern = /(["'`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g
     for (const match of type.matchAll(pattern)) {
       if (match[1]) continue
-      const start = match.index, parts = match[0].split('.')
+      const start = match.index, names = match[0].split('.')
       if (isMemberName(type, start, start + match[0].length)) continue
-      for (let length = parts.length; length > 0; length--) {
-        const name = parts.slice(0, length).join('.')
+      for (let length = names.length; length > 0; length--) {
+        const name = names.slice(0, length).join('.')
         const id = Object.hasOwn(references, name) ? references[name] : undefined
-        if (!id || expanded.has(id) || !linkable(id)) continue
-        html += escapeText(type.slice(last, start)) + `[${escapeText(name)}](<api:${id}>)`
+        if (!id) continue
+        const path = id.slice(id.indexOf(':') + 1)
+        const text = path !== name && path.endsWith('.' + name) && !path.includes('#') ? path : name
+        parts.push({ text: type.slice(last, start) }, { text, id: expanded.has(id) || !linkable(id) ? undefined : id })
         last = start + name.length
-        linked = true
         break
       }
     }
-    return linked ? `<span class="api-type" v-pre>${html}${escapeText(type.slice(last))}</span>` : inlineCode(type)
+    parts.push({ text: type.slice(last) })
+    if (!parts.some(part => part.id)) return inlineCode(parts.map(part => part.text).join(''))
+    const html = parts.map(part => part.id ? `[${escapeText(part.text)}](<api:${part.id}>)` : escapeText(part.text)).join('')
+    return `<span class="api-type" v-pre>${html}</span>`
   }
 }
 
@@ -616,33 +625,30 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An interface expanded as a `section` by the entry and placed there (see
- * {@link RenderContext.sectionPlaced}) follows the entry at its level, under a heading that names
- * it without its containers (see {@link renderHeading}), with its members one level below.
- *
- * @param short - whether the heading of a declaration names it without its containers
+ * {@link RenderContext.sectionPlaced}) follows the entry at its level, under its own heading,
+ * such as `Interface: EventEmitter.Options`, with its members one level below.
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
  * shows, renders only its headings, each followed by `See:` with a link to the mixin (see
  * {@link renderMixin}).
  */
-export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}, short = false) {
+export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
   const mixin = ctx.mixin?.(entry.id)
   if (mixin) return renderMixin(entry, mixin, level, ctx)
   const groups = signatureGroups(entry)
   const deprecated = (group?: SignatureGroup) => !!entry.deprecated || !!group?.deprecated
   const sections = new Set<string>()
   const blocks = groups.length < 2
-    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0]), short), ...renderGroup(entry, groups[0], level, ctx, sections)]
+    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx, sections)]
     : groups.map((group, index) => {
         const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
         return [heading, ...renderGroup(entry, group, level, ctx, sections)].join('\n\n')
       })
-  // An interface expanded as a section follows at the level of the entry, named without its
-  // containers, and its members below it.
+  // An interface expanded as a section follows at the level of the entry, and its members below it.
   for (const id of sections) {
     const type = ctx.entry?.(id)
     if (!type) continue
-    blocks.push(renderEntry(type, level, ctx, true), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, level + 1, ctx)))
+    blocks.push(renderEntry(type, level, ctx), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, level + 1, ctx)))
   }
   return blocks.join('\n\n')
 }
