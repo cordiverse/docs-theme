@@ -27,7 +27,6 @@ export const LABELS = {
   dispatch: 'dispatch',
   example: 'Example',
   examples: 'Examples',
-  see: 'See',
 }
 
 /** Badges appended to the heading, by stability and deprecation. */
@@ -355,17 +354,16 @@ function container(type: string, title: string, content: string) {
 const SITE_LINK = /^\[(?:[^\]\\]|\\.)*\]\(<?(\/[^\s<>()]*)>?\)$/
 
 /**
- * Renders references as an `info` container: `See: <reference>` for one reference, or `See:`
- * followed by a list of them. A reference that consists of one link to a page of the site is
- * rendered as the breadcrumb of the page (see `breadcrumbs`); other references are kept.
+ * Renders references as a `see` container: one reference as a paragraph, or several as a list.
+ * A reference that consists of one link to a page of the site is rendered as the breadcrumb of
+ * the page (see `breadcrumbs`); other references are kept.
  */
 function seeAlso(items: string[]) {
   items = items.map(item => {
     const match = item.trim().match(SITE_LINK)
     return match ? `<Breadcrumb href="${escapeHtml(match[1])}" />` : item
   })
-  const content = items.length === 1 ? `${LABELS.see}: ${items[0]}` : `${LABELS.see}:\n\n${items.map(listItem).join('\n')}`
-  return container('info', '', content)
+  return container('see', '', items.length === 1 ? items[0] : items.map(listItem).join('\n'))
 }
 
 /**
@@ -650,7 +648,7 @@ export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext 
 
 /**
  * Renders an entry with a placed mixin, which shows its documentation, as its heading followed
- * by `See:` in an `info` container with a link to the mixin (see {@link seeAlso}). When the entry
+ * by a `see` container with a link to the mixin (see {@link seeAlso}). When the entry
  * and the mixin have the same number of signature groups, which an entry expanded by `Pick`
  * has, each group of the entry has a heading of its own, followed by a link to the heading of
  * the corresponding group of the mixin, labeled with its parameters, such as

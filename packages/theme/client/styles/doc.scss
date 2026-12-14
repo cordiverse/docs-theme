@@ -138,8 +138,34 @@ a {
 }
 
 .vp-doc .custom-block.info,
+.vp-doc .custom-block.see,
 .related-links {
   background-color: var(--vp-c-bg-soft);
+}
+
+// The label of a `see` container, set apart from the references by its color and weight, and
+// by a gap wider than the separators of breadcrumbs.
+.vp-doc .custom-block.see {
+  .see-label {
+    font-weight: 600;
+    line-height: 24px;
+    color: var(--vp-c-text-2);
+  }
+
+  &.see-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 16px;
+
+    > p {
+      margin: 0;
+    }
+  }
+
+  &.see-list > .see-label + ul {
+    margin-top: 4px;
+  }
 }
 
 .vp-doc .custom-block {

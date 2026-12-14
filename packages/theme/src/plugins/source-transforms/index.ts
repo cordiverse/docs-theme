@@ -23,6 +23,8 @@ export interface SourceContext {
  * they do not replace, as later stages report errors by line.
  * - `Audience`: select `<llm-only>` and `<llm-exclude>` content for the target, replacing removed
  *   lines by blank lines; later stages see Markdown without these tags.
+ * - `Containers`: rewrite the containers written in the source, such as `::: see`, before the
+ *   directives generate containers of their own.
  * - `Directives`: generate Markdown from directives, such as `::: api <entry id>`;
  *   generated content may contain links handled by later stages.
  * - `References`: resolve link schemes other than `doc:` into `doc:` links or plain links,
@@ -34,6 +36,7 @@ export interface SourceContext {
  */
 export const Stage = {
   Audience: 100,
+  Containers: 150,
   Directives: 200,
   References: 300,
   Links: 400,

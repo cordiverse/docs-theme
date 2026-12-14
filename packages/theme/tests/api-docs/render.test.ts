@@ -208,7 +208,7 @@ describe('types', () => {
         '- `C` <Badge type="warning" text="experimental" /> <Badge type="danger" text="deprecated" /> {#a-e.c}',
         '- `D` {#a-e.d}',
       ].join('\n'),
-      '::: info\nSee: x\n:::',
+      '::: see\nx\n:::',
     ].join('\n\n'))
   })
 
@@ -245,7 +245,7 @@ describe('documentation', () => {
       '**Examples**',
       '```ts\nctx.use(foo)\n```',
       '```ts\nctx.use(bar)\n```',
-      '::: info\nSee:\n\n- [`Context.on`](api:cordis:Context#on)\n- <https://example.com>\n:::',
+      '::: see\n- [`Context.on`](api:cordis:Context#on)\n- <https://example.com>\n:::',
       '**Throws:** `TypeError` on failure.',
       '**Sealed**',
     ])
@@ -424,6 +424,6 @@ describe('public URL', () => {
     const [see] = renderDoc({ see: ['<https://cordis.dev/guide/effects>'] }, 2, false, [], {
       internalize: text => internalizeLinks(text, 'https://cordis.dev', title),
     })
-    assert.equal(see, '::: info\nSee: <Breadcrumb href="/guide/effects" />\n:::')
+    assert.equal(see, '::: see\n<Breadcrumb href="/guide/effects" />\n:::')
   })
 })

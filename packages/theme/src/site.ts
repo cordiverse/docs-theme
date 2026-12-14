@@ -14,6 +14,7 @@ import { canonicalize, fileToUrl } from './plugins/page-graph/url.ts'
 import { pageMarkdown } from './plugins/page-markdown/index.ts'
 import { pageMenu } from './plugins/page-markdown/menu.ts'
 import { audienceTags } from './plugins/page-markdown/tags.ts'
+import { seeContainer, seeReferences } from './plugins/see/index.ts'
 import { SourcePipeline } from './plugins/source-transforms/index.ts'
 import { themeOverride } from './plugins/theme-override/index.ts'
 import { createTwoslash } from './plugins/twoslash/index.ts'
@@ -74,6 +75,7 @@ export function defineSite(root: string) {
   pipeline.register(apiDocs.transform)
   pipeline.register(docLinks({ srcDir, mounts }))
   pipeline.register(audienceTags())
+  pipeline.register(seeReferences())
   pipeline.register(breadcrumbs(() => pageGraph.current()))
 
   const pageGraph = createPageGraph({ root, sources, layout })
@@ -108,6 +110,7 @@ export function defineSite(root: string) {
       config(md) {
         // `::: footnote` is a container without a title or icon, unlike the built-in custom blocks.
         md.use(container, 'footnote')
+        seeContainer(md)
         pipeline.markdown(md)
         // After the pipeline, so that fences are hashed with their transformed content.
         twoslash.markdown(md)
