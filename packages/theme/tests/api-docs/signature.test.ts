@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dropOptionalUndefined, dropTopArguments } from '../../src/plugins/api-docs/signature.ts'
+import type { DocsEntry } from '@cordisjs/docs-cli'
+import { dropOptionalUndefined, dropTopArguments, parseSignature } from '../../src/plugins/api-docs/signature.ts'
 
 test('optional parameters and members drop the undefined that they imply, at any depth', () => {
   assert.equal(
@@ -26,4 +27,12 @@ test('trailing any and unknown type arguments equal to their defaults are droppe
   assert.equal(dropTopArguments('AsyncGenerator<never, void, unknown>', defaults), 'AsyncGenerator<never, void, unknown>')
   assert.equal(dropTopArguments('Promise<any>', defaults), 'Promise<any>')
   assert.equal(dropTopArguments('"Fiber<any>"', defaults), '"Fiber<any>"')
+})
+
+test('the parameters tagged @hidden are omitted', () => {
+  const overload = 'use(component: string, config: any, options: object | undefined): void'
+  const entry = (fields: Partial<DocsEntry>) => ({ id: 'a:A#use', module: 'a', path: 'A#use', name: 'use', kind: 'method', file: 'a.ts', line: 1, stability: 'stable', signature: overload, ...fields }) as DocsEntry
+  const names = (shape: ReturnType<typeof parseSignature>) => shape?.kind === 'call' ? shape.params.map(param => param.name) : []
+  assert.deepEqual(names(parseSignature(entry({ hiddenParams: ['options'] }), overload)), ['component', 'config'])
+  assert.deepEqual(names(parseSignature(entry({ overloads: [{ signature: 'use(): void' }, { signature: overload, hiddenParams: ['options'] }] }), overload)), ['component', 'config'])
 })

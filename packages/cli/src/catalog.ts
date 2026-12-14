@@ -86,6 +86,8 @@ export interface ApiOverload {
   deprecated?: boolean
   /** Whether the overload is tagged `@hidden`, which omits its signature; its documentation still applies. */
   hidden?: boolean
+  /** The trailing parameters tagged `@hidden`, which the documentation omits. */
+  hiddenParams?: string[]
 }
 
 export interface ApiEnumMember {
@@ -148,6 +150,8 @@ export interface DocsEntry {
    * `{ "Fiber": ["any"] }`.
    */
   typeDefaults?: Record<string, (string | null)[]>
+  /** The trailing parameters of the signature of an entry without overloads tagged `@hidden`, which the documentation omits. */
+  hiddenParams?: string[]
   /** Public overloads in declaration order, present when the entry has several. */
   overloads?: ApiOverload[]
   /** The non-internal members of an enum, in declaration order. */

@@ -346,8 +346,18 @@ function parseEnum(text: string): EnumShape {
  * - properties, variables and index signatures are values, unless their type is a function
  *   type, in which case they are calls with the parameters and return type of that type;
  * - classes and interfaces are declarations, type aliases are aliases, and enums are enums.
+ *
+ * The parameters of a call that the catalog marks hidden (`hiddenParams`) are omitted.
  */
 export function parseSignature(entry: DocsEntry, signature: string): Shape | undefined {
+  const shape = parseShape(entry, signature)
+  // The parameters tagged `@hidden` are omitted.
+  const hidden = entry.overloads ? entry.overloads.find(overload => overload.signature === signature)?.hiddenParams : entry.hiddenParams
+  if (shape?.kind !== 'call' || !hidden?.length) return shape
+  return { ...shape, params: shape.params.filter(param => !hidden.includes(param.name)) }
+}
+
+function parseShape(entry: DocsEntry, signature: string): Shape | undefined {
   // A class, interface or variable merged with a namespace carries a trailing `namespace` line.
   const text = signature.replace(/\n\s*namespace\s*$/, '').trim()
   switch (entry.kind) {
