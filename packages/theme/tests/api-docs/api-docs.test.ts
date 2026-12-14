@@ -349,12 +349,12 @@ describe('members', () => {
       '## Instance Methods',
       '### fiber.dispose() {#m-fiber-dispose}',
       '## Events',
-      '### Event: "update" {#m-fiber.events-update}',
+      '### <span class="ignore-header">Event: </span>"update" {#m-fiber.events-update}',
       // Without the flat mode, properties precede methods, and methods precede events.
-      '## Class: Context {#m-context}',
+      '## <span class="ignore-header">Class: </span>Context {#m-context}',
       '### ctx.fiber {#m-context-fiber}',
       '### ctx.emit() {#m-context-emit}',
-      '### Event: "a/b" {#m-events-a_b}',
+      '### <span class="ignore-header">Event: </span>"a/b" {#m-events-a_b}',
     ])
   })
 })
@@ -402,11 +402,11 @@ describe('expansion modes', () => {
     const { text, errors } = expandApiDocs(page, 'emitter.md', ctx)
     assert.deepEqual(errors, [])
     assert.deepEqual(text.split('\n').filter(line => line.startsWith('#') || line.includes('Options')), [
-      '## Class: Emitter {#m-emitter}',
+      '## <span class="ignore-header">Class: </span>Emitter {#m-emitter}',
       '### new Emitter(<span class="ignore-header">options?</span>) {#m-emitter-constructor}',
       // The type links to the heading of its section.
       '- `options`: <span class="api-type" v-pre>[Options](<#m-options>)</span>',
-      '### Interface: Options {#m-options}',
+      '### <span class="ignore-header">Interface: </span>Options {#m-options}',
       'Options.',
       '#### options.label {#m-options-label}',
       '## other(<span class="ignore-header">options</span>) {#m-other}',

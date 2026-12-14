@@ -277,15 +277,16 @@ export function headingAnchors(entry: DocsEntry) {
 
 /**
  * The heading line of an entry, with its badge and explicit anchor.
- * - The heading of a declaration starts with the prefix of its kind, such as `Class: Fiber`.
+ * - The heading of a declaration starts with the prefix of its kind, such as `Class: Fiber`,
+ *   which the outline omits.
  * - The heading of a called entry shows the parameters of its first signature that is not
  *   hidden, which the outline omits, such as `ctx.effect(execute, label?)` shown as
  *   `ctx.effect()` in the outline.
  * - The heading of a signature group (`group`) shows the parameters of its first signature and
  *   has the anchor of the group (see {@link groupAnchor}). The outline shows only the heading
  *   of the first group: the others have the class `ignore-header`, which the outline omits.
- * - The heading of an event starts with `Event`, such as `Event: "update"`; the parameters of
- *   its listeners are listed below it.
+ * - The heading of an event starts with `Event`, such as `Event: "update"`, which the outline
+ *   omits; the parameters of its listeners are listed below it.
  * - The `deprecated` badge follows `deprecated`, which is that of the entry by default and that
  *   of the signature group whose signatures the heading shows (see {@link signatureGroups}).
  * - The heading of an entry with a source URL (see {@link RenderContext.source}) ends with a
@@ -295,7 +296,8 @@ export function renderHeading(entry: DocsEntry, level: number, ctx: RenderContex
   const badge = badges({ stability: entry.stability, deprecated })
   const { name, called } = entryName(entry, ctx)
   const prefix = isEvent(entry) ? LABELS.eventPrefix : PREFIXES.get(entry.kind)
-  let title = (prefix ? prefix + ': ' : '') + escapeText(name)
+  // The outline omits the prefix, which keeps the names of declarations aligned with those of members.
+  let title = (prefix ? `<span class="ignore-header">${prefix}: </span>` : '') + escapeText(name)
   if (called) {
     const shape = group ? parseSignature(entry, group.signature) : primaryShape(entry)
     const params = shape?.kind === 'call' ? paramList(shape.params) : ''

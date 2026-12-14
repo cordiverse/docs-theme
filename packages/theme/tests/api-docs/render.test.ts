@@ -78,13 +78,13 @@ describe('headings', () => {
   test('an event is named in double quotes, and its heading names it as an event', () => {
     const event = (id: string, signature: string) => entry(id, { kind: 'method', event: true, signature })
     assert.equal(renderHeading(event('a:Events#"cli/error"', '"cli/error"(command: string, next: () => string): string'), 3),
-      '### Event: "cli/error" {#a-events-cli_error}')
+      '### <span class="ignore-header">Event: </span>"cli/error" {#a-events-cli_error}')
     assert.equal(displayName(event('a:Events#"cli/error"', '"cli/error"(command: string): void')), '"cli/error"')
     assert.equal(renderHeading(event('a:Fiber.Events#update', 'update(this: Fiber, config: any): void'), 3),
-      '### Event: "update" {#a-fiber.events-update}')
+      '### <span class="ignore-header">Event: </span>"update" {#a-fiber.events-update}')
     // The dispatch method follows the types of the signature.
     const text = renderEntry(entry('a:Fiber.Events#update', { kind: 'method', event: true, signature: 'update(config: any): void', doc: { summary: 'Updated.', dispatch: 'emit' } }), 3)
-    assert.equal(text, '### Event: "update" {#a-fiber.events-update}\n\n- `config`: `any`\n- dispatch: `emit`\n\nUpdated.')
+    assert.equal(text, '### <span class="ignore-header">Event: </span>"update" {#a-fiber.events-update}\n\n- `config`: `any`\n- dispatch: `emit`\n\nUpdated.')
   })
 
   test('called entries are followed by parentheses', () => {
@@ -200,7 +200,7 @@ describe('types', () => {
       ],
     })
     assert.equal(renderEntry(e, 2), [
-      '## Enum: E {#a-e}',
+      '## <span class="ignore-header">Enum: </span>E {#a-e}',
       'An enum.',
       [
         '- `A`: First\n  line. {#a-e.a}',
@@ -214,12 +214,12 @@ describe('types', () => {
 
   test('declarations show their heritage clauses and members', () => {
     assert.equal(renderEntry(entry('a:C', { kind: 'class', signature: 'class C<T extends A = B> extends Base<T> implements I, J<T>\nnamespace' }), 2),
-      '## Class: C {#a-c}\n\n- extends: `Base<T>`\n- implements: `I`, `J<T>`')
+      '## <span class="ignore-header">Class: </span>C {#a-c}\n\n- extends: `Base<T>`\n- implements: `I`, `J<T>`')
     // The heritage clauses of merged declarations are combined.
     assert.equal(renderEntry(entry('a:D', { kind: 'class', signature: "class D\ninterface D extends Pick<A, 'a'>\ninterface D extends B\nnamespace" }), 2),
-      "## Class: D {#a-d}\n\n- extends: `Pick<A, 'a'>`, `B`")
+      "## <span class=\"ignore-header\">Class: </span>D {#a-d}\n\n- extends: `Pick<A, 'a'>`, `B`")
     // Without members in the catalog, the members of the signature are shown.
-    assert.equal(renderEntry(entry('a:E', { kind: 'enum', signature: "const enum E { A = 'a', B = 'b' }" }), 2), "## Enum: E {#a-e}\n\n- members: `A = 'a'`, `B = 'b'`")
+    assert.equal(renderEntry(entry('a:E', { kind: 'enum', signature: "const enum E { A = 'a', B = 'b' }" }), 2), "## <span class=\"ignore-header\">Enum: </span>E {#a-e}\n\n- members: `A = 'a'`, `B = 'b'`")
   })
 })
 
