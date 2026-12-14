@@ -414,6 +414,23 @@ describe('expansion modes', () => {
     ])
   })
 
+  test('a section is an h3, with its members as h4, at any level of the entry that places it', () => {
+    const page = '::: api m:other\n:::\n'
+    const ctx = context([
+      ...options,
+      entry('m:other', {
+        kind: 'function', signature: 'function other(options: Options): void', references: { Options: 'm:Options' },
+        doc: { expands: [section] },
+      }),
+    ], { 'other.md': page })
+    const { text } = expandApiDocs(page, 'other.md', ctx)
+    assert.deepEqual(text.split('\n').filter(line => line.startsWith('#')), [
+      '## other(<span class="ignore-header">options</span>) {#m-other}',
+      '### <span class="ignore-header">Interface: </span>Options {#m-options}',
+      '#### options.label {#m-options-label}',
+    ])
+  })
+
   test('a type with its own @expand is expanded where it is referred to, unless prevented', () => {
     const page = '::: api m:run\n:::\n\n::: api m:stop\n:::\n'
     const expand = { id: 'm:Options', mode: 'list' as const, code: 'interface Options {}' }

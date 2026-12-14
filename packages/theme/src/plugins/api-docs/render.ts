@@ -29,6 +29,9 @@ export const LABELS = {
   examples: 'Examples',
 }
 
+/** The heading level of an interface expanded as a section (see {@link renderEntry}). */
+const SECTION_LEVEL = 3
+
 /** Badges appended to the heading, by stability and deprecation. */
 export const BADGES = {
   experimental: '<Badge type="warning" text="experimental" />',
@@ -627,8 +630,8 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * - the members of an enum follow its summary and remarks (see {@link renderEnumMembers}).
  *
  * An interface expanded as a `section` by the entry and placed there (see
- * {@link RenderContext.sectionPlaced}) follows the entry at its level, under its own heading,
- * such as `Interface: EventEmitter.Options`, with its members one level below.
+ * {@link RenderContext.sectionPlaced}) follows the entry under an h3 of its own, such as
+ * `Interface: EventEmitter.Options`, with its members as h4.
  *
  * An entry with a placed mixin (see {@link RenderContext.mixin}), whose documentation the mixin
  * shows, renders only its headings, each followed by `See:` with a link to the mixin (see
@@ -646,11 +649,11 @@ export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext 
         const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
         return [heading, ...renderGroup(entry, group, level, ctx, sections)].join('\n\n')
       })
-  // An interface expanded as a section follows at the level of the entry, and its members below it.
+  // An interface expanded as a section follows as an h3, and its members as h4.
   for (const id of sections) {
     const type = ctx.entry?.(id)
     if (!type) continue
-    blocks.push(renderEntry(type, level, ctx), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, level + 1, ctx)))
+    blocks.push(renderEntry(type, SECTION_LEVEL, ctx), ...(ctx.fields?.(id) ?? []).map(member => renderEntry(member, SECTION_LEVEL + 1, ctx)))
   }
   return blocks.join('\n\n')
 }
