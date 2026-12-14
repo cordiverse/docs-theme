@@ -142,6 +142,12 @@ export interface DocsEntry {
   signature: string
   /** The names in {@link signature} that refer to entries or enum members, mapped to their identifiers. */
   references?: Record<string, string>
+  /**
+   * The defaults of the type parameters of the generic types named in the signature with type
+   * arguments, by name as written, with `null` for a parameter without a default, such as
+   * `{ "Fiber": ["any"] }`.
+   */
+  typeDefaults?: Record<string, (string | null)[]>
   /** Public overloads in declaration order, present when the entry has several. */
   overloads?: ApiOverload[]
   /** The non-internal members of an enum, in declaration order. */

@@ -5,7 +5,7 @@ import { entryAnchor, splitPath } from './anchor.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, isEvent, memberGroup, type listedMembers } from './members.ts'
 import type { internalizeLinks } from './public.ts'
-import { fieldType, parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
+import { dropTopArguments, fieldType, parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
 import type { ApiDoc, ApiDocExpand, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
 
 /** Labels of the generated sections. */
@@ -444,6 +444,7 @@ export function typeFormatter(entry: DocsEntry, linkable: (id: string) => boolea
   const references = entry.references ?? {}
   const expanded = unlinked ?? new Set([entry.doc, ...entry.overloads?.map(overload => overload.doc) ?? []].flatMap(doc => doc?.expands ?? []).map(item => item.id))
   return (type) => {
+    type = dropTopArguments(type, entry.typeDefaults)
     let html = '', linked = false, last = 0
     const pattern = /(["'`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g
     for (const match of type.matchAll(pattern)) {

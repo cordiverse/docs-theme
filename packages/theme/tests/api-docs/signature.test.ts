@@ -15,12 +15,15 @@ test('required types and string literals are unchanged', () => {
   assert.equal(dropOptionalUndefined('"a?: b | undefined" | undefined'), '"a?: b | undefined" | undefined')
 })
 
-test('trailing any and unknown type arguments are dropped, at any depth', () => {
-  assert.equal(dropTopArguments('Fiber<unknown>'), 'Fiber')
-  assert.equal(dropTopArguments('AsyncGenerator<never, void, unknown>'), 'AsyncGenerator<never, void>')
-  assert.equal(dropTopArguments('(fiber: Fiber<any>) => Promise<Map<string, unknown>>'), '(fiber: Fiber) => Promise<Map<string>>')
-  // Arguments before others, type parameters and string literals are kept.
-  assert.equal(dropTopArguments('Map<any, string>'), 'Map<any, string>')
-  assert.equal(dropTopArguments('<T = any>(value: T) => T'), '<T = any>(value: T) => T')
-  assert.equal(dropTopArguments('"Fiber<unknown>"'), '"Fiber<unknown>"')
+test('trailing any and unknown type arguments equal to their defaults are dropped, at any depth', () => {
+  const defaults = { Fiber: ['any'], AsyncGenerator: ['unknown', 'any', 'any'], 'Fiber.Options': [null, 'unknown'] }
+  assert.equal(dropTopArguments('Fiber<any>', defaults), 'Fiber')
+  assert.equal(dropTopArguments('(fiber: Fiber<any>) => Promise<Fiber<any>>', defaults), '(fiber: Fiber) => Promise<Fiber>')
+  assert.equal(dropTopArguments('Fiber.Options<string, unknown>', defaults), 'Fiber.Options<string>')
+  assert.equal(dropTopArguments('AsyncGenerator<unknown, any, any>', defaults), 'AsyncGenerator')
+  // Arguments that differ from their defaults, and arguments of parameters without defaults, are kept.
+  assert.equal(dropTopArguments('Fiber<unknown>', defaults), 'Fiber<unknown>')
+  assert.equal(dropTopArguments('AsyncGenerator<never, void, unknown>', defaults), 'AsyncGenerator<never, void, unknown>')
+  assert.equal(dropTopArguments('Promise<any>', defaults), 'Promise<any>')
+  assert.equal(dropTopArguments('"Fiber<any>"', defaults), '"Fiber<any>"')
 })
