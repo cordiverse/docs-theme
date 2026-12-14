@@ -1,5 +1,6 @@
 import type MarkdownIt from 'markdown-it'
 import type Token from 'markdown-it/lib/token.mjs'
+import { breadcrumbUrls } from '../breadcrumbs/index.ts'
 import type { ParsedPage, RawLink } from './graph.ts'
 
 function textOf(tokens: Token[]) {
@@ -40,10 +41,16 @@ export function parsePage(md: MarkdownIt, source: string, file: string, srcDir: 
       const id = token.attrGet('id')
       if (id && !headings.has(id)) headings.set(id, textOf(tokens[i + 1]?.children ?? []))
     }
-    if (token.type !== 'inline' || !token.children) continue
     const line = token.map ? token.map[0] + 1 + offset : undefined
+    // Breadcrumbs link to their pages like links (see `breadcrumbs`).
+    const component = (html: string) => {
+      for (const url of breadcrumbUrls(html)) links.push({ href: md.utils.unescapeAll(url), line })
+    }
+    if (token.type === 'html_block') component(token.content)
+    if (token.type !== 'inline' || !token.children) continue
     const children = token.children
     for (let j = 0; j < children.length; j++) {
+      if (children[j].type === 'html_inline') component(children[j].content)
       if (children[j].type !== 'link_open') continue
       const href = children[j].attrGet('href')
       if (!href || href.startsWith('#')) continue

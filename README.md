@@ -65,6 +65,8 @@ sidebar:
 
 Every page of a fragment is listed exactly once. Page titles are the frontmatter `sidebarTitle` or the first h1. Pages link to other sources with `doc:<source>/<path>` and to API entries with `api:<entry id>`.
 
+`<Breadcrumb href="<link>" />` shows the breadcrumbs of a page, whose link takes the same forms as other links. A fragment adds the heading it refers to as the last crumb, such as `Cordis > Advanced > Fiber > Tasks` for `<Breadcrumb href="./fiber.md#tasks" />`. The `@see` references of the API documentation that link to a page are shown in the same form, and the Markdown output of a page writes the crumbs as links.
+
 The site reads each source from `.sources/<id>`, and links every mount into `docs/` as a generated symbolic link, which must be listed in `.gitignore`. `docs-cli sources link` points `.sources/<id>` at local checkouts, `docs-cli sources clone` clones the configured branches (in CI), and `docs-cli sources status` shows the links. `docs-cli sources link <source>=<dir>` selects the checkout of one source explicitly, and `docs-cli sources link <owner>/<name>=<dir>` that of every source of a repository.
 
 ## Source Repositories

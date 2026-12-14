@@ -1,7 +1,7 @@
 import { posix } from 'node:path'
 import { load } from 'js-yaml'
 import { escapeHtml, findDestinations } from '../doc-links/destinations.ts'
-import { indexCrumbs, type Crumb } from '../page-graph/crumbs.ts'
+import { indexCrumbs, renderCrumbs, type Crumb } from '../page-graph/crumbs.ts'
 import type { Graph } from '../page-graph/graph.ts'
 import type { PageRef, TreeNode } from '../page-graph/types.ts'
 import { fileToUrl, resolveLink } from '../page-graph/url.ts'
@@ -41,12 +41,6 @@ export function normalizeLinks(markdown: string, file: string, outputs: Map<stri
     markdown = markdown.slice(0, start) + text + markdown.slice(end)
   }
   return markdown
-}
-
-const escapeLabel = (text: string) => text.replace(/[\\[\]]/g, '\\$&')
-
-function renderCrumbs(crumbs: Crumb[]) {
-  return crumbs.map(crumb => crumb.link ? `[${escapeLabel(crumb.title)}](${crumb.link})` : escapeLabel(crumb.title)).join(' > ')
 }
 
 /** The breadcrumb line of a page; as in the HTML page, empty for pages outside the tree. */

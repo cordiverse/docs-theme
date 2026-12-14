@@ -1,6 +1,7 @@
 import TwoslashFloatingVue from '@shikijs/vitepress-twoslash/client'
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import Breadcrumb from './components/breadcrumb.vue'
 import Diagram from './components/diagram.vue'
 import DiagramLink from './components/diagram-link.vue'
 import DiagramNode from './components/diagram-node.vue'
@@ -24,6 +25,7 @@ export default {
   Layout,
   enhanceApp({ app }) {
     app.use(TwoslashFloatingVue)
+    app.component('Breadcrumb', Breadcrumb)
     app.component('Diagram', Diagram)
     app.component('DiagramLink', DiagramLink)
     app.component('DiagramNode', DiagramNode)

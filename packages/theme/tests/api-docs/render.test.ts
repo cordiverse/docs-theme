@@ -420,10 +420,10 @@ describe('public URL', () => {
     ].join('\n'))
   })
 
-  test('references are internalized when rendered', () => {
+  test('references to pages are internalized and rendered as breadcrumbs', () => {
     const [see] = renderDoc({ see: ['<https://cordis.dev/guide/effects>'] }, 2, false, [], {
       internalize: text => internalizeLinks(text, 'https://cordis.dev', title),
     })
-    assert.equal(see, '::: info\nSee: [Effects](</guide/effects>)\n:::')
+    assert.equal(see, '::: info\nSee: <Breadcrumb href="/guide/effects" />\n:::')
   })
 })

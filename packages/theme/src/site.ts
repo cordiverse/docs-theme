@@ -6,6 +6,7 @@ import container from 'markdown-it-container'
 import { defineConfig, type Plugin, type SiteConfig } from 'vitepress'
 import { slugify } from './plugins/api-docs/anchor.ts'
 import { createApiDocs } from './plugins/api-docs/index.ts'
+import { breadcrumbs } from './plugins/breadcrumbs/index.ts'
 import { docLinks } from './plugins/doc-links/index.ts'
 import { openInVSCode } from './plugins/open-in-vscode/index.ts'
 import { createPageGraph } from './plugins/page-graph/index.ts'
@@ -73,6 +74,7 @@ export function defineSite(root: string) {
   pipeline.register(apiDocs.transform)
   pipeline.register(docLinks({ srcDir, mounts }))
   pipeline.register(audienceTags())
+  pipeline.register(breadcrumbs(() => pageGraph.current()))
 
   const pageGraph = createPageGraph({ root, sources, layout })
 
@@ -99,6 +101,8 @@ export function defineSite(root: string) {
     markdown: {
       // Keeps the anchors of API entries, which contain `.`, `_` and `$`, in the fragments of links.
       anchor: { slugify },
+      // A breadcrumb on a line of its own stays inline, like a link, rather than a block.
+      component: { inlineTags: ['Breadcrumb'] },
       // Twoslash: the transformer renders the result that `twoslash.markdown` selects.
       codeTransformers: [twoslash.transformer],
       config(md) {

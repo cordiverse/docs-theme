@@ -351,11 +351,19 @@ function container(type: string, title: string, content: string) {
   return `${fence} ${type}${title ? ' ' + title : ''}\n${content}\n${fence}`
 }
 
+/** A reference that consists of one link to a site path, such as `[Effects](</guide/effects>)`. */
+const SITE_LINK = /^\[(?:[^\]\\]|\\.)*\]\(<?(\/[^\s<>()]*)>?\)$/
+
 /**
  * Renders references as an `info` container: `See: <reference>` for one reference, or `See:`
- * followed by a list of them.
+ * followed by a list of them. A reference that consists of one link to a page of the site is
+ * rendered as the breadcrumb of the page (see `breadcrumbs`); other references are kept.
  */
 function seeAlso(items: string[]) {
+  items = items.map(item => {
+    const match = item.trim().match(SITE_LINK)
+    return match ? `<Breadcrumb href="${escapeHtml(match[1])}" />` : item
+  })
   const content = items.length === 1 ? `${LABELS.see}: ${items[0]}` : `${LABELS.see}:\n\n${items.map(listItem).join('\n')}`
   return container('info', '', content)
 }

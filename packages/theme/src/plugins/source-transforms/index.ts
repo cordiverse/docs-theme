@@ -29,12 +29,15 @@ export interface SourceContext {
  *   such as `api:<entry id>`.
  * - `Links`: expand `doc:` links into relative links and check that relative links stay
  *   within their source.
+ * - `Components`: render the components whose attributes refer to pages, such as
+ *   `<Breadcrumb href="...">`, from the links that the earlier stages resolved.
  */
 export const Stage = {
   Audience: 100,
   Directives: 200,
   References: 300,
   Links: 400,
+  Components: 500,
 } as const
 
 export interface SourceTransform {

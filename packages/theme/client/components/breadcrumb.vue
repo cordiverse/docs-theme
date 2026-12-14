@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { withBase } from 'vitepress'
-import type { Crumb } from '../../src/plugins/page-graph/crumbs.ts'
+import { targetCrumbs, type Crumb } from '../../src/plugins/page-graph/crumbs.ts'
 import { breadcrumbsOf } from '../composables/page-tree.ts'
 
 const props = withDefaults(defineProps<{
+  /** Canonical URL of the page, optionally followed by a fragment, such as `/guide/fiber#tasks`. */
   url: string
   /** Root element, such as `nav` for the breadcrumb of the current page. */
   is?: string
@@ -12,14 +13,19 @@ const props = withDefaults(defineProps<{
   current?: boolean
   /** Title shown for a page outside the page tree, which has no breadcrumbs. */
   title?: string
+  /** The heading of the fragment, shown as the last crumb. */
+  section?: string
   /** The page does not exist. */
   dead?: boolean
 }>(), { is: 'span' })
 
 const crumbs = computed((): (Crumb & { dead?: boolean })[] => {
-  const crumbs = breadcrumbsOf(props.url)
-  if (crumbs.length || props.title === undefined) return crumbs
-  return [props.dead ? { title: props.title, dead: true } : { title: props.title, link: props.url }]
+  const [page] = props.url.split('#')
+  const hash = props.url.slice(page.length + 1) || undefined
+  const tree = breadcrumbsOf(page)
+  if (!tree.length && props.title === undefined) return []
+  const result = targetCrumbs({ url: page, hash, title: props.title, section: props.section, dead: props.dead }, tree)
+  return result.map(crumb => crumb.link || !props.dead ? crumb : { ...crumb, dead: true })
 })
 </script>
 
