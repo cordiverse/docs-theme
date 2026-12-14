@@ -182,6 +182,35 @@ export function dropOptionalUndefined(text: string): string {
   return result + text.slice(last)
 }
 
+const TOP_TYPES = new Set(['any', 'unknown'])
+
+/**
+ * Removes the trailing `any` and `unknown` arguments of the type argument lists within type
+ * text, at any depth, together with the brackets of a list left empty, such as `Fiber<unknown>`
+ * to `Fiber` and `AsyncGenerator<never, void, unknown>` to `AsyncGenerator<never, void>`.
+ */
+export function dropTopArguments(text: string): string {
+  let result = '', last = 0
+  scan(text, (index) => {
+    if (index < last || text[index] !== '<' || !/[\w$]/.test(text[index - 1] ?? '')) return
+    const close = matching(text, index)
+    if (close < 0) return
+    const original = splitTop(text.slice(index + 1, close), ',')
+    const args = original.map(dropTopArguments)
+    while (args.length && TOP_TYPES.has(args.at(-1)!)) args.pop()
+    const changed = args.length < original.length || args.some((arg, i) => arg !== original[i])
+    // An unchanged list is kept as written.
+    result += text.slice(last, index) + (!changed ? text.slice(index, close + 1) : args.length ? `<${args.join(', ')}>` : '')
+    last = close + 1
+  })
+  return result + text.slice(last)
+}
+
+/** The type text as shown: without implied `undefined` (see {@link dropOptionalUndefined}) and trailing top type arguments (see {@link dropTopArguments}). */
+function shownType(text: string) {
+  return dropTopArguments(dropOptionalUndefined(text))
+}
+
 /** Removes the parentheses enclosing a whole type. */
 function unwrap(type: string) {
   while (type.startsWith('(') && matching(type, 0) === type.length - 1) type = type.slice(1, -1).trim()
@@ -197,7 +226,7 @@ function parseParam(text: string): Param | undefined {
   if (optional) name = name.slice(0, -1).trim()
   // The `this` parameter declares the receiver and is not passed.
   if (name === 'this') return
-  let type = colon < 0 ? undefined : dropOptionalUndefined(collapse(text.slice(colon + 1)))
+  let type = colon < 0 ? undefined : shownType(collapse(text.slice(colon + 1)))
   if (type && optional) type = dropUndefined(type)
   return { name, type, optional, rest }
 }
@@ -219,7 +248,7 @@ function parseCall(text: string, arrow: boolean): CallShape | undefined {
   if (arrow ? !after.startsWith(marker) : after && !after.startsWith(marker)) return
   const inner = text.slice(open + 1, close).trim()
   const params = inner ? splitTop(inner, ',').filter(Boolean).map(parseParam).filter(param => !!param) : []
-  const returns = after ? dropOptionalUndefined(collapse(after.slice(marker.length))) : undefined
+  const returns = after ? shownType(collapse(after.slice(marker.length))) : undefined
   return { kind: 'call', params, returns }
 }
 
@@ -241,7 +270,7 @@ function parseValue(text: string): ValueShape {
   const colon = findTop(text, index => text[index] === ':')
   if (colon < 0) return { kind: 'value' }
   const optional = text.slice(0, colon).trim().endsWith('?')
-  const type = dropOptionalUndefined(collapse(text.slice(colon + 1)))
+  const type = shownType(collapse(text.slice(colon + 1)))
   return { kind: 'value', type: optional ? dropUndefined(type) : type }
 }
 
@@ -254,7 +283,7 @@ export function fieldType(member: DocsEntry) {
   const line = member.signature.split('\n')[0]
   if (member.kind === 'property') return parseValue(line).type
   const text = line.replace(MODIFIERS, '')
-  return text.startsWith(member.name) ? dropOptionalUndefined(text.slice(member.name.length).replace(/^\?/, '')) : undefined
+  return text.startsWith(member.name) ? shownType(text.slice(member.name.length).replace(/^\?/, '')) : undefined
 }
 
 const DECLARATION = /^(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|namespace)\b/
@@ -266,7 +295,7 @@ const DECLARATION = /^(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|inte
  */
 function parseDeclaration(text: string): DeclarationShape {
   const shape: DeclarationShape = { kind: 'declaration', extends: [], implements: [] }
-  const list = (clause?: string) => clause ? splitTop(clause, ',').map(collapse) : []
+  const list = (clause?: string) => clause ? splitTop(clause, ',').map(item => dropTopArguments(collapse(item))) : []
   const heads: string[] = []
   for (const line of text.split('\n')) {
     if (DECLARATION.test(line.trim()) || !heads.length) heads.push(line)
@@ -283,7 +312,7 @@ function parseDeclaration(text: string): DeclarationShape {
 function parseAlias(text: string): AliasShape | undefined {
   const equals = findTop(text, index => text[index] === '=' && text[index + 1] !== '>')
   if (equals < 0) return
-  return { kind: 'alias', type: collapse(text.slice(equals + 1).replace(/;\s*$/, '')) }
+  return { kind: 'alias', type: dropTopArguments(collapse(text.slice(equals + 1).replace(/;\s*$/, ''))) }
 }
 
 function parseEnum(text: string): EnumShape {
