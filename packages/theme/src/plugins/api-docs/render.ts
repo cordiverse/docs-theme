@@ -2,10 +2,11 @@
 
 import { escapeHtml } from '../doc-links/destinations.ts'
 import { entryAnchor, splitPath } from './anchor.ts'
+import type { DirectiveMode } from './directives.ts'
 import { atxLevel, fenceTracker, longestRun } from './markdown.ts'
 import { isCalled, isDeclaration, isEvent, memberGroup, type listedMembers } from './members.ts'
 import type { internalizeLinks } from './public.ts'
-import { dropTopArguments, fieldType, parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
+import { aliasCode, dropTopArguments, fieldType, parseSignature, primaryShape, type CallShape, type Param, type Shape } from './signature.ts'
 import type { ApiDoc, ApiDocExpand, ApiDocParam, ApiOverload, DocsEntry } from '@cordisjs/docs-cli'
 
 /** Labels of the generated sections. */
@@ -49,6 +50,7 @@ export const PREFIXES = new Map<DocsEntry['kind'], string>([
   ['interface', 'Interface'],
   ['enum', 'Enum'],
   ['namespace', 'Namespace'],
+  ['type', 'Type'],
 ])
 
 /**
@@ -637,14 +639,14 @@ export function renderEnumMembers(entry: DocsEntry, level: number) {
  * shows, renders only its headings, each followed by `See:` with a link to the mixin (see
  * {@link renderMixin}).
  */
-export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}) {
+export function renderEntry(entry: DocsEntry, level: number, ctx: RenderContext = {}, code = false) {
   const mixin = ctx.mixin?.(entry.id)
   if (mixin) return renderMixin(entry, mixin, level, ctx)
   const groups = signatureGroups(entry)
   const deprecated = (group?: SignatureGroup) => !!entry.deprecated || !!group?.deprecated
   const sections = new Set<string>()
   const blocks = groups.length < 2
-    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx, sections)]
+    ? [renderHeading(entry, level, ctx, undefined, deprecated(groups[0])), ...renderGroup(entry, groups[0], level, ctx, sections, code)]
     : groups.map((group, index) => {
         const heading = renderHeading(entry, level, ctx, { signature: group.signatures[0], index }, deprecated(group))
         return [heading, ...renderGroup(entry, group, level, ctx, sections)].join('\n\n')
@@ -683,7 +685,7 @@ function renderMixin(entry: DocsEntry, mixin: DocsEntry, level: number, ctx: Ren
 }
 
 /** Renders the types and the documentation of a signature group (see {@link renderEntry}). */
-function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level: number, ctx: RenderContext, sections: Set<string>) {
+function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level: number, ctx: RenderContext, sections: Set<string>, code = false) {
   const members = renderEnumMembers(entry, level)
   if (!group) return members ? [members] : []
   const expands = groupExpansions(entry, group, ctx.entry)
@@ -717,6 +719,8 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
     }
   }
   const blocks = shapes.map((shape, index) => {
+    // A type alias shown as code has no list of types.
+    if (code && shape?.kind === 'alias') return ''
     let list = renderShape(entry, shape, level, docs, index ? undefined : typed ? group.doc?.returns : undefined, format, fields)
     if (index === shapes.length - 1 && docs.size) {
       const rest = [...docs].map(doc => typeItem(`${inlineCode(doc.name)}:`, undefined, text(doc.text)))
@@ -727,9 +731,13 @@ function renderGroup(entry: DocsEntry, group: SignatureGroup | undefined, level:
     if (shapes.length < 2 || shape?.kind !== 'call') return list
     return inlineCode(callName(entry, shape, ctx)) + (list ? '\n\n' + list : '')
   }).filter(Boolean)
-  // The other expansions, except for sections, are shown as code.
-  const code = expands.filter(item => item.mode !== 'section' && !listed.has(item.id))
-  if (code.length) blocks.push(codeBlock(code.map(item => item.code).join('\n\n')))
+  // The declaration of a type alias shown as code, and the other expansions, except for
+  // sections, are shown in one code block.
+  const declarations = [
+    ...code && entry.kind === 'type' ? group.signatures.map(aliasCode) : [],
+    ...expands.filter(item => item.mode !== 'section' && !listed.has(item.id)).map(item => item.code),
+  ]
+  if (declarations.length) blocks.push(codeBlock(declarations.join('\n\n')))
   if (group.doc) blocks.push(...renderDoc(group.doc, level, typed, members ? [members] : [], ctx))
   else if (members) blocks.push(members)
   return blocks
@@ -747,14 +755,16 @@ export function entryLevel(entry: DocsEntry) {
  * - a flat directive of a declaration renders only the members, under the headings
  *   `Constructor`, `Static Properties`, `Static Methods`, `Instance Properties`, `Instance
  *   Methods` and `Events`, each omitted without members. The declaration is the subject of the page, which introduces it, so its
- *   heading, types and documentation are omitted.
+ *   heading, types and documentation are omitted;
+ * - a code directive of a type alias shows its declaration as code (see {@link aliasCode}) in
+ *   place of its type, followed by the declarations of the types that it expands as code.
  *
  * @param members - the members in the order of the documentation
  */
-export function renderDirective(entry: DocsEntry, members: DocsEntry[], flat: boolean, body: string, ctx: RenderContext = {}) {
-  flat &&= isDeclaration(entry)
+export function renderDirective(entry: DocsEntry, members: DocsEntry[], mode: DirectiveMode | undefined, body: string, ctx: RenderContext = {}) {
+  const flat = mode === 'flat' && isDeclaration(entry)
   const level = entryLevel(entry)
-  const blocks = [flat ? '' : renderEntry(entry, level, ctx), body]
+  const blocks = [flat ? '' : renderEntry(entry, level, ctx, mode === 'code'), body]
   const render = (list: DocsEntry[]) => list.map(member => renderEntry(member, LEVELS.member, ctx))
   if (!flat) {
     blocks.push(...render(members))

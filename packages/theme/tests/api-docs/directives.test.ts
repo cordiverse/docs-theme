@@ -10,8 +10,8 @@ describe('::: api directives', () => {
     const { directives, errors } = parseDirectives(source)
     assert.deepEqual(errors, [])
     assert.deepEqual(directives, [
-      { id: 'cordis:Context#use', flat: false, start: 2, end: 5, body: 'Note **here**.\n' },
-      { id: 'cordis:Events#"cli/error"', flat: false, start: 7, end: 8, body: '' },
+      { id: 'cordis:Context#use', start: 2, end: 5, body: 'Note **here**.\n' },
+      { id: 'cordis:Events#"cli/error"', start: 7, end: 8, body: '' },
     ])
   })
 
@@ -35,9 +35,9 @@ describe('::: api directives', () => {
     assert.equal(long[0].end, 2)
   })
 
-  test('the flat mode precedes the entry id', () => {
-    const { directives } = parseDirectives(['::: api flat cordis:Fiber', ':::', '::: api   flat   cordis:Fiber', ':::'].join('\n'))
-    assert.deepEqual(directives.map(d => [d.id, d.flat]), [['cordis:Fiber', true], ['cordis:Fiber', true]])
+  test('the mode precedes the entry id', () => {
+    const { directives } = parseDirectives(['::: api flat cordis:Fiber', ':::', '::: api   flat   cordis:Fiber', ':::', '::: api code cordis:Component', ':::'].join('\n'))
+    assert.deepEqual(directives.map(d => [d.id, d.mode]), [['cordis:Fiber', 'flat'], ['cordis:Fiber', 'flat'], ['cordis:Component', 'code']])
     assert.match(parseDirectives('::: api flat\n:::').errors[0].message, /missing entry id/)
   })
 

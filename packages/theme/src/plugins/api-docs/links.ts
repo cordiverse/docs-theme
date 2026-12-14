@@ -46,7 +46,7 @@ export function buildIndex(pages: { file: string; source: string }[], entries: M
     for (const directive of parseDirectives(source).directives) {
       const item = entries.get(directive.id)
       if (!item || index.has(directive.id)) continue
-      const flat = directive.flat && isDeclaration(item.entry)
+      const flat = directive.mode === 'flat' && isDeclaration(item.entry)
       index.set(directive.id, { file, line: directive.start + 1, anchor: flat ? '' : entryAnchor(directive.id) })
     }
   }

@@ -414,6 +414,33 @@ describe('expansion modes', () => {
     ])
   })
 
+  test('a code directive shows a type alias as code, together with the types it expands as code', () => {
+    const page = '::: api code m:Component\n:::\n\n::: api code m:Options\n:::\n'
+    const ctx = context([
+      ...options,
+      entry('m:Component', {
+        kind: 'type', signature: 'namespace\ntype Component<T = any> = Component.Function<T> | Component.Constructor<T> | Component.Object<T>;',
+        doc: { summary: 'A component.', expands: [{ id: 'm:Options', mode: 'code', code: 'interface Options {}' }] },
+      }),
+    ], { 'component.md': page })
+    const { text, errors } = expandApiDocs(page, 'component.md', ctx)
+    assert.deepEqual(errors.map(error => error.message), ['"::: api code" shows a type alias, but "m:Options" is a interface'])
+    assert.equal(text.split('\n\n## ')[0], [
+      '## <span class="ignore-header">Type: </span>Component {#m-component}',
+      '',
+      '```ts',
+      'type Component<T = any> =',
+      '  | Component.Function<T>',
+      '  | Component.Constructor<T>',
+      '  | Component.Object<T>',
+      '',
+      'interface Options {}',
+      '```',
+      '',
+      'A component.',
+    ].join('\n'))
+  })
+
   test('a section is an h3, with its members as h4, at any level of the entry that places it', () => {
     const page = '::: api m:other\n:::\n'
     const ctx = context([

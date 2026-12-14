@@ -309,6 +309,24 @@ function parseDeclaration(text: string): DeclarationShape {
   return shape
 }
 
+/** The width above which {@link aliasCode} breaks the members of a union onto lines of their own. */
+const CODE_WIDTH = 80
+
+/**
+ * The declaration of a type alias as code, from its signature: without the lines of a merged
+ * namespace and the trailing `;`, and with the members of a top-level union on lines of their own
+ * when the declaration is wider than {@link CODE_WIDTH}, such as
+ * `type Component<T = any> =\n  | Component.Function<T>\n  | Component.Constructor<T>`.
+ */
+export function aliasCode(signature: string) {
+  const text = signature.split('\n').filter(line => line.trim() !== 'namespace').join('\n').trim().replace(/;$/, '')
+  const equals = findTop(text, index => text[index] === '=' && text[index + 1] !== '>')
+  if (equals < 0 || text.length <= CODE_WIDTH || text.includes('\n')) return text
+  const members = splitTop(text.slice(equals + 1), '|').filter(Boolean)
+  if (members.length < 2) return text
+  return `${text.slice(0, equals).trimEnd()} =\n${members.map(member => `  | ${member}`).join('\n')}`
+}
+
 function parseAlias(text: string): AliasShape | undefined {
   const equals = findTop(text, index => text[index] === '=' && text[index + 1] !== '>')
   if (equals < 0) return

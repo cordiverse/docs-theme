@@ -56,8 +56,11 @@ export function expandApiDocs(source: string, file: string, ctx: LinkContext, ta
         const placement = ctx.index.get(member.id)
         return placement?.owner === directive.id && placement.file === file && placement.line === line
       })
+      if (directive.mode === 'code' && item.entry.kind !== 'type') {
+        errors.push({ line, message: `"::: api code" shows a type alias, but "${directive.id}" is a ${item.entry.kind}` })
+      }
       // The body is resolved with the page, so that its links are not resolved again.
-      const result = resolveApiLinks(renderDirective(item.entry, members, directive.flat, body, renderContext(ctx, file, target)), file, ctx)
+      const result = resolveApiLinks(renderDirective(item.entry, members, directive.mode, body, renderContext(ctx, file, target)), file, ctx)
       for (const error of result.errors) {
         errors.push({ line, message: `in the documentation of "${directive.id}": ${error.message}` })
       }

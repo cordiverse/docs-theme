@@ -123,7 +123,7 @@ describe('types', () => {
     assert.equal(renderEntry(entry('a:X', { kind: 'variable', signature: 'const X: {\n  readonly name: "x";\n}\nnamespace' }), 2), '## X {#a-x}\n\n- type: `{ readonly name: "x"; }`')
     assert.equal(renderEntry(entry('a:E.Code', { kind: 'variable', signature: 'const Code: {\n  readonly A: "a";\n}\ntype Code = keyof typeof Code;' }), 3),
       '### E.Code {#a-e.code}\n\n- type: `{ readonly A: "a"; }`')
-    assert.equal(renderEntry(entry('a:K', { kind: 'type', signature: "type K<T = any> = 'a' | `${T}=>`;" }), 2), "## K {#a-k}\n\n- type: `` 'a' | `${T}=>` ``")
+    assert.equal(renderEntry(entry('a:K', { kind: 'type', signature: "type K<T = any> = 'a' | `${T}=>`;" }), 2), "## <span class=\"ignore-header\">Type: </span>K {#a-k}\n\n- type: `` 'a' | `${T}=>` ``")
   })
 
   test('calls show their parameters and return values with their documentation', () => {
