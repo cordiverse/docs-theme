@@ -103,7 +103,8 @@ export function seeContainer(md: MarkdownIt) {
   md.use(container, 'see', {
     render(tokens: Token[], idx: number) {
       if (tokens[idx].nesting < 0) return '</div>\n'
-      const layout = tokens[idx + 1]?.type === 'paragraph_open' ? 'inline' : 'list'
+      // A reference of one breadcrumb may be parsed as an HTML block rather than a paragraph.
+      const layout = tokens[idx + 1]?.type === 'bullet_list_open' ? 'list' : 'inline'
       return `<div class="custom-block see see-${layout}"><div class="see-label">See</div>\n`
     },
   })

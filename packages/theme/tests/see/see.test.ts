@@ -42,6 +42,7 @@ describe('see containers', () => {
   test('the label precedes a paragraph on its line and a list above it', () => {
     const md = new MarkdownIt({ html: true }).use(seeContainer)
     assert.match(md.render('::: see\nA\n:::'), /^<div class="custom-block see see-inline"><div class="see-label">See<\/div>\n<p>A<\/p>\n<\/div>/)
+    assert.match(md.render('::: see\n<Breadcrumb href="./a.md" />\n:::'), /^<div class="custom-block see see-inline">/)
     assert.match(md.render('::: see\n- A\n- B\n:::'), /^<div class="custom-block see see-list"><div class="see-label">See<\/div>\n<ul>/)
   })
 })
